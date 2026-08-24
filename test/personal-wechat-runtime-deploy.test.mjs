@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const runtimeDir = join(root, 'deploy', 'runtime')
+const systemdDir = join(root, 'deploy', 'systemd')
+
+function bashPath(path) {
+  if (process.platform !== 'win32') return path
+  return path.replace(/^([A-Za-z]):\\/, (_, drive) => `/mnt/${drive.toLowerCase()}/`).replaceAll('\\', '/')
+}
+
+test('runtime deployment shell scripts pass bash syntax validation', () => {
+  const scripts = [
+    join(runtimeDir, 'runtime-desktop.sh'),
+    join(runtimeDir, 'runtime-xpra-session.sh'),
+    join(runtimeDir, 'wechat-inner-launch.sh'),
+    join(runtimeDir, 'wait-session-env.sh'),
+    join(runtimeDir, 'runtime-bridge.sh'),
+    join(runtimeDir, 'jiuli-pwx-runtime-ctl'),
+    join(root, 'deploy', 'install-personal-wechat-runtime.sh'),
+  ]
+  for (const script of scripts) {
+    execFileSync('bash', ['-n', bashPath(script)], { stdio: 'pipe' })
+  }
+  execFileSync(process.execPath, ['--check', join(runtimeDir, 'pwx-runtime-config.mjs')], { stdio: 'pipe' })
+})
+
+test('desktop unit owns the runtime directory and bridge follows desktop lifecycle', async () => {
+  const desktop = await readFile(join(systemdDir, 'personal-wechat-desktop@.service'), 'utf8')
+  const bridge = await readFile(join(systemdDir, 'personal-wechat-bridge@.service'), 'utf8')
+  assert.match(desktop, /User=miaomiao/)
+  assert.match(desktop, /RuntimeDirectory=personal-wechat-%i/)
+  assert.match(desktop, /KillMode=control-group/)
+  assert.doesNotMatch(desktop, /miaomiao-core\.service/)
+  assert.match(bridge, /Requires=personal-wechat-desktop@%i\.service/)
+  assert.match(bridge, /PartOf=personal-wechat-desktop@%i\.service/)
+  assert.doesNotMatch(bridge, /^RuntimeDirectory=/m)
+})
+
+test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
+  const session = await readFile(join(runtimeDir, 'runtime-xpra-session.sh'), 'utf8')
+  const installer = await readFile(join(root, 'deploy', 'install-personal-wechat-runtime.sh'), 'utf8')
+  const requiredFlags = [
+    '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=1280x800',
+    '--exit-with-children=no', '--exit-with-client=no', '--start-new-commands=no',
+    '--file-transfer=no', '--printing=no', '--clipboard=no', '--notifications=no',
+    '--webcam=no', '--speaker=disabled', '--microphone=disabled', '--pulseaudio=no',
+    '--mdns=no', '--ssh-upgrade=no', '--remote-logging=no', '--sharing=no',
+    '--lock=no', '--idle-timeout=0', '--server-idle-timeout=0',
+  ]
+  for (const flag of requiredFlags) assert.ok(session.includes(flag), `missing ${flag}`)
+  assert.match(session, /--bind-tcp="127\.0\.0\.1:/)
+  assert.match(session, /at-spi\/bus_\$\{PWX_DISPLAY_ID\}/)
+  assert.doesNotMatch(session, /--mmap=no/)
+  assert.match(installer, /xpra-common xpra-server xpra-x11 xpra-codecs xpra-client xpra-client-gtk3/)
+  assert.doesNotMatch(installer, /for package in xpra xpra-client/)
+})
+
+test('resolver, profile lock, helper, and sudoers enforce the command boundary', async () => {
+  const resolver = await readFile(join(runtimeDir, 'pwx-runtime-config.mjs'), 'utf8')
+  const desktop = await readFile(join(runtimeDir, 'runtime-desktop.sh'), 'utf8')
+  const inner = await readFile(join(runtimeDir, 'wechat-inner-launch.sh'), 'utf8')
+  const helper = await readFile(join(runtimeDir, 'jiuli-pwx-runtime-ctl'), 'utf8')
+  const sudoers = await readFile(join(runtimeDir, 'jiuli-pwx-runtime.sudoers'), 'utf8')
+  assert.match(resolver, /MIAOMIAO_SQL_PRIMARY/)
+  assert.match(resolver, /wechat_personal_runtime_state/)
+  assert.match(resolver, /realpathSync/)
+  assert.match(desktop, /exec flock -n -E 75/)
+  assert.match(desktop, /dbus-run-session/)
+  assert.match(desktop, /XDG_CONFIG_HOME/)
+  assert.match(desktop, /XDG_DATA_HOME/)
+  assert.match(inner, /openbox --sm-disable/)
+  assert.match(inner, /LIBGL_ALWAYS_SOFTWARE=1/)
+  assert.doesNotMatch(inner, /\bpkill\b|kill_other/)
+  assert.match(helper, /\^\(start\|stop\|restart\)\$/)
+  assert.match(helper, /\^pwx_\[A-Za-z0-9-\]\+\$/)
+  assert.match(sudoers, /^miaomiao ALL=\(root\) NOPASSWD: \/usr\/local\/sbin\/jiuli-pwx-runtime-ctl$/m)
+  assert.doesNotMatch(sudoers, /NOPASSWD:\s*ALL/)
+})

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[ "$#" -eq 2 ] || exit 64
+ACTION="$1"
+ACCOUNT_ID="$2"
+[[ "$ACTION" =~ ^(start|stop|restart)$ ]] || exit 64
+[[ "$ACCOUNT_ID" =~ ^pwx_[A-Za-z0-9-]+$ ]] || exit 64
+[ "$(id -u)" -eq 0 ] || exit 77
+
+DESKTOP="personal-wechat-desktop@${ACCOUNT_ID}.service"
+BRIDGE="personal-wechat-bridge@${ACCOUNT_ID}.service"
+
+case "$ACTION" in
+  start)
+    exec /bin/systemctl start -- "$DESKTOP" "$BRIDGE"
+    ;;
+  stop)
+    exec /bin/systemctl stop -- "$BRIDGE" "$DESKTOP"
+    ;;
+  restart)
+    exec /bin/systemctl restart -- "$DESKTOP" "$BRIDGE"
+    ;;
+esac

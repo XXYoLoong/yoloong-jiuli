@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0e14" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <title>MiaoMiao · 九天云阙</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css?v=2026082126" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <a class="brand" href="/">
+          <span class="brand-mark">M</span>
+          <div class="brand-text">
+            <strong>MiaoMiao</strong>
+            <small>Control Plane</small>
+          </div>
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <button type="button" class="nav-item active" data-page="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+            首页
+          </button>
+          <button type="button" class="nav-item" data-page="clawbot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10a4 4 0 1 1 8 0v1h1a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3h1V10Z"/></svg>
+            ClawBot
+          </button>
+          <button type="button" class="nav-item" data-page="personal-wechat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10v8H7z"/><path d="M5 6h14v12H5z"/></svg>
+            PersonalWeChat
+          </button>
+          <button type="button" class="nav-item" data-page="agent-center">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 1 4 4v1h2a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-2v1a4 4 0 0 1-8 0v-1H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3h2V7a4 4 0 0 1 4-4Z"/></svg>
+            AgentCenter
+          </button>
+          <div class="nav-divider"></div>
+          <button type="button" class="nav-item" data-page="system">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            系统
+          </button>
+        </nav>
+        <div class="sidebar-foot">
+          <span id="sidebar-status" class="status-dot offline">连接中</span>
+        </div>
+      </aside>
+
+      <div class="shell">
+        <header class="topbar">
+          <div>
+            <h1 id="page-title">九天云阙</h1>
+            <p id="page-desc">MiaoMiao Agent Platform · 游龙 · 喵喵</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="refresh-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            刷新
+          </button>
+        </header>
+
+        <main class="content">
+          <section class="page active" data-page="home">
+            <div id="home-portal" class="home-portal">
+              <div class="sky-backdrop" aria-hidden="true"></div>
+              <div class="home-hero">
+                <p class="home-kicker">九天云阙</p>
+                <h2 class="home-title">MiaoMiao</h2>
+                <p class="home-sub">游龙 · 喵喵 · 多 Channel + 多 Agent 平台</p>
+              </div>
+              <div class="temple-grid">
+                <button type="button" class="temple-card temple-center" data-go="agent-center">
+                  <span class="temple-label">太虚主殿</span>
+                  <strong>AgentCenter</strong>
+                  <small>Agent 创建 / 配置 / Memory / Tools / Model</small>
+                  <em data-metric="agents">— Agents</em>
+                  <span class="temple-cta">进入 AgentCenter →</span>
+                </button>
+                <button type="button" class="temple-card" data-go="clawbot">
+                  <span class="temple-label">左阙</span>
+                  <strong>ClawBot</strong>
+                  <small>微信官方 Bot · Tencent iLink</small>
+                  <em data-metric="clawbot">— 在线</em>
+                  <span class="temple-cta">进入 ClawBot →</span>
+                </button>
+                <button type="button" class="temple-card" data-go="personal-wechat">
+                  <span class="temple-label">右阙</span>
+                  <strong>PersonalWeChat</strong>
+                  <small>普通微信 · Linux Desktop</small>
+                  <em data-metric="personal">尚未登录</em>
+                  <span class="temple-cta">进入个人微信 →</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-page="agent-center" hidden>
+            <div class="agent-center-layout">
+              <aside class="ac-nav panel"><div class="panel-head"><h2>Agents</h2></div><div id="agent-center-list" class="panel-body list"></div>
+                <div class="panel-body toolbar" style="border-top:1px solid var(--border)"><input id="agent-center-name" class="input" placeholder="新 Agent 名称" /><button type="button" class="btn btn-primary" id="agent-center-create">创建</button></div>
+              </aside>
+              <section class="ac-main panel"><div id="agent-center-workspace" class="panel-body stack"></div></section>
+              <aside class="ac-inspector panel"><div id="agent-center-inspector" class="panel-body stack"></div></aside>
+            </div>
+          </section>
+
+          <section class="page" data-page="personal-wechat" hidden>
+            <div id="pwx-status" class="notice-banner"></div>
+            <div class="pwx-layout">
+              <div class="panel pwx-viewer-wrap"><div id="pwx-viewer" class="panel-body pwx-viewer-body"></div></div>
+              <aside class="panel pwx-side-wrap"><div id="pwx-side" class="panel-body"></div></aside>
+            </div>
+          </section>
+
+          <section class="page" data-page="clawbot" hidden>
+            <div class="notice-banner">
+              当前 iLink ClawBot 配置<strong>仅支持私聊</strong>，不支持群聊消息接入与回复。
+            </div>
+            <div class="toolbar">
+              <input id="account-name-input" maxlength="120" placeholder="新账号显示名" class="input" />
+              <button type="button" class="btn btn-primary" id="add-account-btn">添加微信账号</button>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>微信 Channel Accounts</h2></div>
+              <div class="panel-body">
+                <div class="accounts-grid" id="accounts-grid"></div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <div class="panel-head"><h2>Agent 绑定</h2></div>
+              <div class="panel-body stack">
+                <p class="panel-meta">为 ClawBot 账号指定默认 Agent。详细配置请前往 AgentCenter。</p>
+                <div class="grid-2">
+                  <select id="bind-account-select" class="select" aria-label="选择微信账号"></select>
+                  <select id="bind-agent-select" class="select" aria-label="选择 Agent"></select>
+                </div>
+                <div class="bind-preview" id="bind-preview">选择账号后可预览当前绑定信息</div>
+                <div class="actions">
+                  <button type="button" class="btn btn-primary" id="bind-agent-btn">保存绑定</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-page="overview" hidden>
+            <div class="stats" id="stats-grid"></div>
+            <div class="panel">
+              <div class="panel-head"><h2>已连接微信账号</h2></div>
+              <div class="panel-body" id="overview-accounts"></div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <div class="panel-head"><h2>服务状态</h2></div>
+              <div class="panel-body" id="overview-services"></div>
+            </div>
+          </section>
+
+          <section class="page" data-page="channels" hidden>
+            <!-- legacy alias: content mirrored in clawbot -->
+          </section>
+
+          <section class="page" data-page="agents" hidden>
+            <!-- legacy alias: use agent-center -->
+          </section>
+
+          <section class="page" data-page="models" hidden>
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head"><h2>已配置模型</h2></div>
+                <div class="panel-body list" id="models-list"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><h2 id="model-form-title">添加模型配置</h2></div>
+                <div class="panel-body stack">
+                  <input id="model-provider-id" class="input" placeholder="Provider ID（如 openai、deepseek）" />
+                  <input id="model-display-name" class="input" placeholder="显示名称" />
+                  <input id="model-base-url" class="input" placeholder="API Base URL" />
+                  <input id="model-default-model" class="input" placeholder="默认模型名" />
+                  <textarea id="model-models-list" class="textarea" rows="4" placeholder="可用模型列表，每行一个（留空则仅使用默认模型）"></textarea>
+                  <input id="model-api-key" class="input" type="password" placeholder="API Key（留空则不修改）" autocomplete="off" />
+                  <label class="checkbox-row"><input type="checkbox" id="model-enabled" checked /> 启用</label>
+                  <label class="checkbox-row"><input type="checkbox" id="model-web-search" checked /> 联网搜索（DeepSeek Responses API）</label>
+                  <div class="actions">
+                    <button type="button" class="btn btn-primary" id="save-model-btn">保存</button>
+                    <button type="button" class="btn btn-secondary" id="reset-model-btn">重置</button>
+                    <button type="button" class="btn btn-danger" id="delete-model-btn" hidden>删除</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-page="tools" hidden>
+            <div class="panel"><div class="panel-body list" id="tools-list"></div></div>
+          </section>
+
+          <section class="page" data-page="memory" hidden>
+            <div class="panel"><div class="panel-body list" id="memory-list"></div></div>
+          </section>
+
+          <section class="page" data-page="history" hidden>
+            <div class="panel">
+              <div class="panel-head"><h2>筛选条件</h2></div>
+              <div class="panel-body filters-grid">
+                <select id="history-channel" class="select"><option value="">全部渠道</option><option value="wechat">微信</option><option value="web">Web 调试</option></select>
+                <select id="history-account" class="select"><option value="">全部账号</option></select>
+                <select id="history-agent" class="select"><option value="">全部 Agent</option></select>
+                <select id="history-role" class="select"><option value="">全部角色</option><option value="user">用户</option><option value="assistant">助手</option></select>
+                <select id="history-conv-type" class="select"><option value="">全部会话类型</option><option value="private">私聊</option></select>
+                <input id="history-from" class="input" type="datetime-local" />
+                <input id="history-to" class="input" type="datetime-local" />
+                <input id="history-keyword" class="input" placeholder="关键词搜索" />
+                <input id="history-session" class="input" placeholder="Session ID" />
+                <button type="button" class="btn btn-primary" id="history-search-btn">查询</button>
+                <button type="button" class="btn btn-secondary" id="history-reset-btn">重置</button>
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:16px">
+              <div class="panel">
+                <div class="panel-head">
+                  <h2>会话列表</h2>
+                  <span id="sessions-count" class="panel-meta"></span>
+                </div>
+                <div class="sessions-list" id="sessions-list"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h2>聊天记录</h2>
+                  <span id="history-count" class="panel-meta"></span>
+                </div>
+                <div class="history-log" id="history-log"></div>
+                <div class="panel-body actions">
+                  <button type="button" class="btn btn-secondary" id="history-more-btn" hidden>加载更多</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-page="system" hidden>
+            <div class="panel">
+              <div class="panel-head"><h2>系统与工具</h2></div>
+              <div class="panel-body stack">
+                <p class="panel-meta">模型、Tools、Memory、调试等辅助功能</p>
+                <div class="actions">
+                  <button type="button" class="btn btn-secondary" data-page-jump="models">模型配置</button>
+                  <button type="button" class="btn btn-secondary" data-page-jump="tools">Tools</button>
+                  <button type="button" class="btn btn-secondary" data-page-jump="memory">Memory</button>
+                  <button type="button" class="btn btn-secondary" data-page-jump="history">聊天记录</button>
+                  <button type="button" class="btn btn-secondary" data-page-jump="debug">Web 调试</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <div class="panel-head"><h2>运行时信息</h2></div>
+              <div class="panel-body mono" id="system-info"></div>
+            </div>
+          </section>
+
+          <section class="page" data-page="debug" hidden>
+            <div class="notice-banner">
+              Web 调试使用所选 Agent 的 Prompt 与模型配置；消息会写入聊天记录（渠道 Web）。iLink ClawBot <strong>不支持群聊</strong>。
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>调试设置</h2></div>
+              <div class="panel-body stack">
+                <div class="grid-2">
+                  <select id="debug-agent-select" class="select"></select>
+                  <div class="session-row">
+                    <input id="debug-session-id" class="input mono" readonly aria-label="调试 Session ID" />
+                    <button type="button" class="btn btn-secondary btn-sm" id="debug-new-session">新会话</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="debug-view-history">查看历史</button>
+                  </div>
+                </div>
+                <div class="bind-preview" id="debug-agent-preview">选择 Agent 后可预览 Prompt 与模型</div>
+              </div>
+            </div>
+            <div class="panel chat-panel" style="margin-top:16px">
+              <div class="chat-log" id="messages" aria-live="polite"></div>
+              <form class="chat-composer" id="chat-form">
+                <textarea id="message-input" rows="1" maxlength="4000" placeholder="向当前 Agent 发送调试消息…" required></textarea>
+                <button type="submit" class="btn btn-primary">发送</button>
+              </form>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <div class="modal" id="qr-modal" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-card" role="dialog" aria-labelledby="qr-title" aria-modal="true">
+        <button type="button" class="modal-close" data-close-modal aria-label="关闭">&times;</button>
+        <h2 id="qr-title">微信扫码登录</h2>
+        <p class="modal-sub">请使用微信扫描下方二维码完成 iLink 绑定</p>
+        <div class="qr-frame">
+          <img id="qr-image" alt="登录二维码" width="240" height="240" hidden />
+          <div id="qr-placeholder" class="qr-placeholder">正在加载二维码…</div>
+        </div>
+        <p class="qr-status" id="qr-status">等待扫码…</p>
+        <a id="qr-fallback-link" class="qr-link" href="#" target="_blank" rel="noopener" hidden>无法在页面显示？点此打开微信扫码页</a>
+      </div>
+    </div>
+
+    <script src="/js/ui-utils.js?v=2026082025"></script>
+    <script src="/js/home-visuals.js?v=2026082025"></script>
+    <script src="/js/ui-platform.js?v=2026082127"></script>
+    <script src="/boot.js?v=2026082120"></script>
+    <script src="/app.js?v=2026082120"></script>
+  </body>
+</html>

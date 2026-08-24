@@ -1,0 +1,41 @@
+# Dependencies and build/test output
+node_modules/
+coverage/
+dist/
+output/
+.playwright-cli/
+.tmp-*
+.codex-tmp/
+
+# Local editor state
+.obsidian/
+.vscode/
+.idea/
+
+# Runtime state and databases
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+*.pid
+*.sock
+__pycache__/
+*.py[cod]
+
+# Environment, credentials, and certificates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Release archives are generated, not source
+*.tar
+*.tar.gz
+*.tgz
+*.zip

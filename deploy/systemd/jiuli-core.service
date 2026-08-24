@@ -1,0 +1,23 @@
+[Unit]
+Description=Yoloong JiuLi Core V2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=miaomiao
+Group=miaomiao
+WorkingDirectory=/opt/yoloong/jiuli/core/current
+EnvironmentFile=/etc/jiuli/core.env
+ExecStart=/opt/node-v24/bin/node /opt/yoloong/jiuli/core/current/src/server.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+NoNewPrivileges=false
+PrivateTmp=false
+ProtectSystem=full
+ProtectHome=false
+ReadWritePaths=/var/lib/jiuli-core /tmp /dev/shm /run
+
+[Install]
+WantedBy=multi-user.target

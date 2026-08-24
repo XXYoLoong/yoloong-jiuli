@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${EUID}" -ne 0 ]]; then
+  echo 'run as root' >&2
+  exit 1
+fi
+
+NODE_VERSION="${NODE_VERSION:-24.19.0}"
+RELEASE_ROOT="${RELEASE_ROOT:-/opt/yoloong/jiuli/core}"
+CURRENT_DIR="${RELEASE_ROOT}/current"
+ENV_FILE='/etc/jiuli/core.env'
+DATA_DIR='/var/lib/jiuli-core'
+NODE_DIR="/opt/node-v${NODE_VERSION}-linux-x64"
+NODE_LINK='/opt/node-v24'
+
+[[ "$(uname -m)" == 'x86_64' ]] || { echo 'only x86_64 is supported' >&2; exit 1; }
+[[ -f "${CURRENT_DIR}/package-lock.json" ]] || { echo "missing release at ${CURRENT_DIR}" >&2; exit 1; }
+[[ -f "${CURRENT_DIR}/src/server.mjs" ]] || { echo "missing server entrypoint" >&2; exit 1; }
+release_dir="$(readlink -f "$CURRENT_DIR")"
+[[ "$release_dir" == "${RELEASE_ROOT}/releases/"* ]] || { echo 'current symlink leaves release root' >&2; exit 1; }
+
+if [[ ! -x "${NODE_DIR}/bin/node" ]]; then
+  work_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$work_dir"' EXIT
+  archive="node-v${NODE_VERSION}-linux-x64.tar.xz"
+  base_url="https://nodejs.org/dist/v${NODE_VERSION}"
+  curl --fail --silent --show-error --location "${base_url}/${archive}" -o "${work_dir}/${archive}"
+  curl --fail --silent --show-error --location "${base_url}/SHASUMS256.txt" -o "${work_dir}/SHASUMS256.txt"
+  expected="$(awk -v file="$archive" '$2 == file { print $1 }' "${work_dir}/SHASUMS256.txt")"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo 'invalid Node.js checksum manifest' >&2; exit 1; }
+  actual="$(sha256sum "${work_dir}/${archive}" | awk '{ print $1 }')"
+  [[ "$actual" == "$expected" ]] || { echo 'Node.js checksum mismatch' >&2; exit 1; }
+  tar -xJf "${work_dir}/${archive}" -C /opt
+fi
+ln -sfn "$NODE_DIR" "$NODE_LINK"
+export PATH="${NODE_LINK}/bin:${PATH}"
+"${NODE_LINK}/bin/node" --version | grep -Fx "v${NODE_VERSION}" >/dev/null
+
+install -d -o miaomiao -g miaomiao -m 0750 "$DATA_DIR" /etc/jiuli
+if [[ ! -f "$ENV_FILE" ]]; then
+  install -o root -g root -m 0600 /etc/miaomiao-core/core.env "$ENV_FILE"
+fi
+
+set_env() {
+  local key="$1" value="$2" temp
+  temp="$(mktemp)"
+  grep -v -E "^${key}=" "$ENV_FILE" >"$temp" || true
+  printf '%s=%s\n' "$key" "$value" >>"$temp"
+  install -o root -g root -m 0600 "$temp" "$ENV_FILE"
+  rm -f -- "$temp"
+}
+
+set_env HOST 127.0.0.1
+set_env PORT 3200
+set_env MIAOMIAO_DATA_DIR "$DATA_DIR"
+set_env MIAOMIAO_PUBLIC_DIR "${CURRENT_DIR}/public"
+set_env MIAOMIAO_SQL_PRIMARY true
+set_env MIAOMIAO_AUTO_MIGRATE true
+set_env MIAOMIAO_DISABLE_WORKERS true
+set_env PERSONAL_WECHAT_MODE native
+set_env PERSONAL_WECHAT_RUNTIME_V2 true
+set_env PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''
+set_env PERSONAL_WECHAT_REMOTE_TRANSPORT xpra
+set_env PERSONAL_WECHAT_RUNTIME_HELPER /usr/local/sbin/jiuli-pwx-runtime-ctl
+
+if [[ ! -f "${DATA_DIR}/platform.db" ]]; then
+  sqlite3 /var/lib/miaomiao-core/platform.db ".backup '${DATA_DIR}/platform.db'"
+  for source_file in db-meta.json platform.json state.json; do
+    if [[ -f "/var/lib/miaomiao-core/${source_file}" ]]; then
+      install -o miaomiao -g miaomiao -m 0640 "/var/lib/miaomiao-core/${source_file}" "${DATA_DIR}/${source_file}"
+    fi
+  done
+fi
+chown -R miaomiao:miaomiao "$DATA_DIR"
+
+cd "$release_dir"
+"${NODE_LINK}/bin/npm" ci --omit=dev
+chown -R root:root "$release_dir"
+find "$release_dir" -type d -exec chmod u=rwx,go=rx {} +
+find "$release_dir" -type f -exec chmod u=rw,go=r {} +
+
+install -o root -g root -m 0644 "${release_dir}/deploy/systemd/jiuli-core.service" /etc/systemd/system/jiuli-core.service
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/jiuli-core.service
+systemctl enable jiuli-core.service
+
+echo "JiuLi Core installed at ${CURRENT_DIR}; workers remain disabled for staging"

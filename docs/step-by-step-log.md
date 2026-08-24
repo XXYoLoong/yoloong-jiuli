@@ -1,0 +1,55 @@
+# Project Process Log
+
+## Project Title
+Yoloong JiuLi migration and PersonalWeChat V2 refactor
+
+## Activity Log
+
+### 2026-08-24 Round 1
+- Request received: Migrate the existing `miaomiao.yoloong.com` deployment on `47.121.183.23` into the new `jiuli.yoloong.com` project and GitHub repository, retain ClawBot and AgentCenter, and rebuild PersonalWeChat along the supplied V2 PDR.
+- Current action: Read the complete PUA, SSH transport, and process-log skills plus the full PDR; started parallel read-only audits for the local workspace, remote server, DNS/public endpoints, and GitHub repository.
+- Key result: The local workspace initially contains only the PDR and `.obsidian`; it is not yet a Git repository and has no `AGENTS.md`. The PDR requires evidence freeze and a successful single-account Xpra gate before formal refactoring.
+- Decision or adjustment: Preserve the PDR's additive/canary/feature-flag migration. Do not delete legacy code or run old and V2 runtimes against one Profile. Production changes wait for the evidence documents and Xpra proof.
+- Next step: Collect remote code/database/service evidence, create `PERSONAL_WECHAT_CURRENT_EVIDENCE.md` and `PERSONAL_WECHAT_V2_MIGRATION_MATRIX.md`, then establish the new repository baseline.
+
+### 2026-08-24 Round 2
+- Current action: Verified the PDR's Xpra assumptions against the current official Xpra repositories and documentation.
+- Key result: Xpra 6.5.2 remains the latest stable release; HTML5 defaults preserve sessions across disconnects (`reconnect=yes`, `exit_with_client=no`). Versions before 6.5.1 in the 6.x line and before 5.1.6 LTS carry published file-transfer/printing security fixes.
+- Decision or adjustment: Pin matching Xpra server/HTML5 packages, bind only to loopback, and disable unneeded file transfer, printing, notification, webcam, audio, and remote-command surfaces after confirming exact flags from the installed version.
+- Next step: Match the package channel and command-line flags to the server's detected OS, then prove the one-account desktop gate before touching observer or production traffic.
+
+### 2026-08-24 Round 3
+- Current action: Completed the local repository audit and obtained the first public-surface results while the server audit was narrowed to targeted evidence collection.
+- Key result: The GitHub repository is reachable but truly empty (no refs or default branch). Local source is absent, so the current server release must be imported without its old Git metadata or runtime data. DNS for `jiuli.yoloong.com` and wildcard subdomains resolves to `47.121.183.23`, but HTTPS currently presents a mismatched certificate and falls through to an unrelated AI site; `miaomiao.yoloong.com` remains healthy.
+- Decision or adjustment: Build a sanitized legacy baseline from the active server release. Treat the new Nginx vhost and certificate as required deployment work, with explicit default-vhost isolation. Keep the old site intact until the new domain and runtime gates pass.
+- Next step: Finish targeted server evidence, freeze it into the required documents, and identify the exact source/data/deployment boundaries before copying anything.
+
+### 2026-08-24 Round 4
+- Current action: Completed read-only server evidence freeze and created the PDR-required current-evidence and migration-matrix documents.
+- Key result: Ubuntu 24.04.3 is running release `20260821105947`; main DB integrity is `ok` with 32 PersonalWeChat accounts and 54 desktop/Profile rows. ClawBot, AgentCenter, and PersonalWeChat are co-located in the Core release. WeChat is 4.1.1.8. Xpra is absent, and the distribution candidate is obsolete 3.1.5.
+- Decision or adjustment: Import a sanitized copy of the active release and use the official Xpra Noble stable repository with signature and version pinning. Treat the 54/32 mapping difference, empty `MIAOMIAO_SECRET`, and accumulated desktop processes as explicit migration items.
+- Next step: Inspect the active release export boundary, create a checksummed sanitized source archive, import it locally, and establish `main` against the empty GitHub repository.
+
+### 2026-08-24 Round 5
+- Current action: Imported a checksummed, allowlisted source archive from the active release, initialized local `main`, and connected the empty GitHub remote.
+- Key result: The 416,760-byte archive matched SHA-256 on server and workstation. It contains source, frontend, scripts, tests, and package manifests only; secret scans found no real credentials. The temporary server archive was removed after transfer.
+- Decision or adjustment: The user clarified that only the locally supplied PersonalWeChat V2 PDR is authoritative. All server-derived Markdown/architecture/deployment documents were quarantined outside the tracked source tree; server code remains untrusted input that must pass behavioral and automated verification. Certificate work will use free Let's Encrypt automated renewal.
+- Next step: Re-run all audits using only the local PDR, source, tests, and observed runtime contracts; establish a passing baseline under a Node version compatible with production.
+
+### 2026-08-24 Round 6
+- Current action: Re-established the imported source under Node 24 LTS, implemented additive SQL/runtime/frontend reliability slices, and ran the full automated suite.
+- Key result: `better-sqlite3` was upgraded to a Node 24-compatible release; the SQL runtime-state migration, generation-fenced heartbeat, pure-read account listing, observer coalescing, partial JSONL handling, multi-account Remote View controller, explicit runtime allowlist, and mandatory HTTP/WebSocket viewer tokens are implemented. The full suite passes 79/79.
+- Decision or adjustment: Browser attach/reconnect remains view-only and cannot start or stop WeChat. V2 auto-resume requires all three conditions: the account is online, explicitly allowlisted, and has persisted `desiredState=running`.
+- Next step: Prove the PDR's isolated single-account Xpra gate on the server, including a real QR-code login, before deploying the formal runtime templates.
+
+### 2026-08-24 Round 7
+- Current action: Installed signed and pinned Xpra 6.5.3 packages from the official Noble repository, disabled the package's unsolicited system socket, and created an isolated systemd canary on display `:200` and loopback port `6200`.
+- Key result: The canary has its own HOME/XDG directories, Xauthority, Profile lock, DBus session, and AT-SPI socket. Xpra's HTML5 handshake required the matching `xpra-client` and `xpra-client-gtk3` packages because of upstream server-side imports; after installing the exact matching versions, a visible browser rendered the real WeChat QR login screen. No old Profile was opened.
+- Decision or adjustment: Keep the canary transport behind an SSH tunnel until the authenticated same-origin gateway is deployed. Xpra file transfer, printing, clipboard, notifications, webcam, audio, mDNS, remote commands, and direct public listening remain disabled. The system service persists when the browser detaches.
+- Next step: Wait for the QR login confirmation while installing the formal runtime helper/units, publish the trusted Git baseline, and bring up the independent Jiuli HTTPS vhost.
+
+### 2026-08-24 Round 8
+- Current action: Completed the real QR login, browser detach/reconnect test, and independent Jiuli apex TLS bootstrap.
+- Key result: The canary reached the real WeChat main chat UI. With the browser closed, Xpra reported zero clients while systemd stayed active with zero restarts and the same WeChat PID; reconnect returned to the authenticated session without another scan. `jiuli.yoloong.com` now has an ECDSA Let's Encrypt certificate, HTTP-to-HTTPS redirect, a dedicated Nginx vhost, and a versioned static release. Public strict TLS and the untouched Miaomiao site both return 200.
+- Decision or adjustment: The ECS instance has no RAM role and no stored Aliyun DNS API credential, so an automatically renewable wildcard DNS-01 certificate cannot yet be issued. The apex uses Certbot HTTP-01 with its active renewal timer; unknown HTTP wildcard hosts return 404, while wildcard HTTPS remains an explicit follow-up requiring minimal DNS automation authority.
+- Next step: Finish the authenticated Xpra same-origin gateway and long-running Bridge, commit and push the trusted repository baseline, then deploy the new Core behind the Jiuli vhost without cutting over the old site.

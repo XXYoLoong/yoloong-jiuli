@@ -1,0 +1,25 @@
+{
+  "name": "yoloong-jiuli",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "migrate": "node src/infrastructure/database/migrate.mjs",
+    "check": "node --check src/server.mjs && node --check public/app.js",
+    "test": "node --test test/**/*.test.mjs",
+    "bundle-novnc": "node scripts/bundle-novnc.mjs"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "dependencies": {
+    "@novnc/novnc": "^1.5.0",
+    "better-sqlite3": "^12.11.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
