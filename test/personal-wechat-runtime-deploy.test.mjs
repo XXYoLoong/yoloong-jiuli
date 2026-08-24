@@ -67,7 +67,7 @@ test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
   const session = await readFile(join(runtimeDir, 'runtime-xpra-session.sh'), 'utf8')
   const installer = await readFile(join(root, 'deploy', 'install-personal-wechat-runtime.sh'), 'utf8')
   const requiredFlags = [
-    '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=no',
+    '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=no', '--xvfb=',
     '--exit-with-children=no', '--exit-with-client=no', '--start-new-commands=no',
     '--file-transfer=no', '--printing=no', '--clipboard=no', '--notifications=no',
     '--webcam=no', '--speaker=disabled', '--microphone=disabled', '--pulseaudio=no',
@@ -76,6 +76,7 @@ test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
   ]
   for (const flag of requiredFlags) assert.ok(session.includes(flag), `missing ${flag}`)
   assert.match(session, /--bind-tcp="127\.0\.0\.1:/)
+  assert.match(session, /Xvfb -screen 0 1280x800x24/)
   assert.match(session, /at-spi\/bus_\$\{PWX_DISPLAY_ID\}/)
   assert.doesNotMatch(session, /--mmap=no/)
   assert.match(installer, /xpra-common xpra-server xpra-x11 xpra-codecs xpra-client xpra-client-gtk3/)

@@ -54,6 +54,7 @@ exec xpra start-desktop "$DISPLAY" \
   --tcp-auth=none \
   --html=on \
   --socket-dir="$RUNTIME_DIR/xpra" \
+  --xvfb="Xvfb -screen 0 1280x800x24 +extension GLX +extension RANDR +extension RENDER +extension Composite -extension DOUBLE-BUFFER -nolisten tcp -noreset -auth $XAUTHORITY" \
   --resize-display=no \
   --start-child="$WECHAT_INNER" \
   --exit-with-children=no \
