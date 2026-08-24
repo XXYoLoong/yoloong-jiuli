@@ -1,199 +1,241 @@
 (function (global) {
-/**
- * 九天云阙 — WebGL cloud layer + CSS stars fallback.
- */
-function initHomeVisuals(root) {
-  if (!root || root.dataset.visualsInit === '1') return
-  root.dataset.visualsInit = '1'
-
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    || localStorage.getItem('miaomiao-reduce-motion') === '1'
-
-  const webglHost = document.createElement('div')
-  webglHost.className = 'sky-webgl'
-  webglHost.setAttribute('aria-hidden', 'true')
-  root.prepend(webglHost)
-
-  const starsHost = document.createElement('div')
-  starsHost.className = 'sky-stars'
-  starsHost.setAttribute('aria-hidden', 'true')
-  root.prepend(starsHost)
-
-  if (!reduced) {
-    initWebGLClouds(webglHost)
-    initCanvasStars(starsHost)
-  }
-}
-
-function initWebGLClouds(host) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'sky-webgl-canvas'
-  host.append(canvas)
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false })
-  if (!gl) return
-
-  const vert = `
-    attribute vec2 a_pos;
-    void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
-  `
-  const frag = `
-    precision mediump float;
-    uniform vec2 u_res;
-    uniform float u_time;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p); vec2 f = fract(p);
-      float a = hash(i); float b = hash(i + vec2(1.0, 0.0));
-      float c = hash(i + vec2(0.0, 1.0)); float d = hash(i + vec2(1.0, 1.0));
-      vec2 u = f * f * (3.0 - 2.0 * f);
-      return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
-    }
-    float fbm(vec2 p) {
-      float v = 0.0; float a = 0.5;
-      for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
-      return v;
-    }
-    void main() {
-      vec2 uv = gl_FragCoord.xy / u_res;
-      vec2 p = vec2(uv.x * 2.2 + u_time * 0.012, uv.y * 1.4 + u_time * 0.006);
-      float clouds = fbm(p * 1.8);
-      float mist = smoothstep(0.35, 0.85, clouds);
-      float horizon = smoothstep(0.0, 0.55, uv.y);
-      vec3 col = mix(vec3(0.02, 0.05, 0.09), vec3(0.08, 0.14, 0.18), horizon);
-      col += vec3(0.12, 0.22, 0.28) * mist * 0.35;
-      col += vec3(0.85, 0.75, 0.45) * mist * horizon * 0.08;
-      gl_FragColor = vec4(col, mist * 0.55 * horizon);
-    }
-  `
-
-  const program = createProgram(gl, vert, frag)
-  if (!program) return
-  gl.useProgram(program)
-
-  const buf = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-  const loc = gl.getAttribLocation(program, 'a_pos')
-  gl.enableVertexAttribArray(loc)
-  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-
-  const uRes = gl.getUniformLocation(program, 'u_res')
-  const uTime = gl.getUniformLocation(program, 'u_time')
-  let start = performance.now()
-
-  function resize() {
-    const rect = host.getBoundingClientRect()
-    const w = Math.max(1, Math.floor(rect.width))
-    const h = Math.max(1, Math.floor(rect.height))
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w
-      canvas.height = h
-      gl.viewport(0, 0, w, h)
-    }
+  const MODULES = {
+    'agent-center': {
+      mark: '智', name: 'AgentCenter', summary: 'Agent 能力中心',
+      metrics: [['智能体', 'enabledAgents', '个'], ['默认模型', 'defaultModel', '']],
+    },
+    clawbot: {
+      mark: '联', name: 'ClawBot', summary: '官方微信 Bot 通道',
+      metrics: [['在线账号', 'connectedWechatAccounts', '个'], ['路由状态', 'clawbotStatus', '']],
+    },
+    'personal-wechat': {
+      mark: '镜', name: 'PersonalWeChat', summary: '个人微信客户端',
+      metrics: [['Runtime', 'personalWechatOnline', ''], ['Remote View', 'remoteViewStatus', '']],
+    },
   }
 
-  function draw() {
-    resize()
-    const t = (performance.now() - start) / 1000
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.uniform2f(uRes, canvas.width, canvas.height)
-    gl.uniform1f(uTime, t)
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    host._raf = requestAnimationFrame(draw)
-  }
+  const modulo = (value, length) => ((value % length) + length) % length
 
-  const observer = new ResizeObserver(resize)
-  observer.observe(host)
-  draw()
-  host._webglCleanup = () => {
-    cancelAnimationFrame(host._raf)
-    observer.disconnect()
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-}
+  function initHomeVisuals(root) {
+    if (!root || root.dataset.visualsInit === '1') return
+    const orbit = root.querySelector('#tri-module-orbit')
+    const cards = Array.from(root.querySelectorAll('[data-orbit-module]'))
+    const context = root.querySelector('#orbit-context')
+    if (!orbit || cards.length !== 3 || !context) return
 
-function initCanvasStars(host) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'sky-canvas'
-  host.append(canvas)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
+    root.dataset.visualsInit = '1'
+    const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      || localStorage.getItem('jiuli-reduce-motion') === '1'
+    let activeIndex = Math.max(0, cards.findIndex((card) => card.dataset.orbitModule === 'agent-center'))
+    let autoTimer = 0
+    let resumeTimer = 0
+    let wheelLock = 0
+    let pointer = null
+    let suppressClick = false
+    let lastInteraction = 0
+    const cleanups = []
 
-  const stars = []
-  const count = 48
+    function metricValue(metrics, key, suffix) {
+      const value = metrics?.[key]
+      if (value === undefined || value === null || value === '') return '—'
+      return `${value}${suffix || ''}`
+    }
 
-  function resize() {
-    const rect = host.parentElement?.getBoundingClientRect() || host.getBoundingClientRect()
-    canvas.width = rect.width
-    canvas.height = rect.height
-    stars.length = 0
-    for (let i = 0; i < count; i += 1) {
-      stars.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: Math.random() * 1.2 + 0.3,
-        a: Math.random() * 0.5 + 0.2,
-        speed: Math.random() * 0.15 + 0.05,
+    function renderContext() {
+      const card = cards[activeIndex]
+      const meta = MODULES[card.dataset.orbitModule]
+      const metrics = root._orbitMetrics || {}
+      context.classList.remove('context-enter')
+      void context.offsetWidth
+      context.querySelector('.orbit-context-mark').textContent = meta.mark
+      context.querySelector('.orbit-context-copy').innerHTML = `<span>当前模块</span><strong>${meta.name}</strong><small>${meta.summary}</small>`
+      context.querySelector('.orbit-context-metrics').innerHTML = meta.metrics.map(([label, key, suffix]) => (
+        `<div><dt>${label}</dt><dd>${metricValue(metrics, key, suffix)}</dd></div>`
+      )).join('')
+      context.classList.add('context-enter')
+    }
+
+    function render(dragOffset = 0) {
+      const width = Math.max(320, orbit.getBoundingClientRect().width || global.innerWidth)
+      const sideX = Math.min(390, Math.max(210, width * 0.29))
+      cards.forEach((card, index) => {
+        let relative = modulo(index - activeIndex, cards.length)
+        if (relative === 2) relative = -1
+        const displaced = relative + dragOffset
+        const distance = Math.min(1.2, Math.abs(displaced))
+        const isActive = index === activeIndex && Math.abs(dragOffset) < 0.18
+        card.style.setProperty('--orbit-x', `${displaced * sideX}px`)
+        card.style.setProperty('--orbit-y', `${distance * 34}px`)
+        card.style.setProperty('--orbit-scale', String(1 - distance * 0.2))
+        card.style.setProperty('--orbit-opacity', String(1 - distance * 0.42))
+        card.style.setProperty('--orbit-blur', `${distance * 1.8}px`)
+        card.style.setProperty('--orbit-z', String(10 - Math.round(distance * 4)))
+        card.classList.toggle('is-active', isActive)
+        card.classList.toggle('is-side', !isActive)
+        card.tabIndex = isActive ? 0 : -1
+        card.style.pointerEvents = isActive ? 'auto' : 'none'
+        if (isActive) card.setAttribute('aria-current', 'true')
+        else card.removeAttribute('aria-current')
       })
+      orbit.dataset.activeModule = cards[activeIndex].dataset.orbitModule
+      if (Math.abs(dragOffset) < 0.01) renderContext()
     }
-  }
 
-  let frame = 0
-  function draw() {
-    frame += 1
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    for (const star of stars) {
-      star.y -= star.speed
-      if (star.y < 0) {
-        star.y = canvas.height
-        star.x = Math.random() * canvas.width
+    function stopAuto() {
+      global.clearTimeout(autoTimer)
+      global.clearTimeout(resumeTimer)
+      autoTimer = 0
+      resumeTimer = 0
+    }
+
+    function scheduleAuto(delay = 18000) {
+      stopAuto()
+      if (reduced || document.hidden || orbit.matches(':hover') || orbit.matches(':focus-within')) return
+      autoTimer = global.setTimeout(() => setActive(activeIndex + 1, 'auto'), delay)
+    }
+
+    function pauseAndResume(delay = 5000) {
+      stopAuto()
+      lastInteraction = Date.now()
+      resumeTimer = global.setTimeout(() => {
+        if (Date.now() - lastInteraction >= delay - 50) scheduleAuto()
+      }, delay)
+    }
+
+    function setActive(nextIndex, source = 'control') {
+      activeIndex = modulo(nextIndex, cards.length)
+      orbit.classList.add('is-snapping')
+      render()
+      global.setTimeout(() => orbit.classList.remove('is-snapping'), reduced ? 0 : 520)
+      if (source === 'auto') scheduleAuto()
+      else pauseAndResume()
+    }
+
+    function enterActive() {
+      const module = cards[activeIndex]?.dataset.orbitModule
+      if (module) global.MiaoMiaoSwitchPage?.(module)
+    }
+
+    function onPointerDown(event) {
+      if (event.button !== 0) return
+      pointer = {
+        id: event.pointerId,
+        x: event.clientX,
+        at: performance.now(),
+        moved: false,
+        card: event.target.closest?.('[data-orbit-module]') || null,
       }
-      const twinkle = star.a + Math.sin(frame * 0.02 + star.x) * 0.15
-      ctx.fillStyle = `rgba(200, 230, 255, ${Math.max(0.1, twinkle)})`
-      ctx.beginPath()
-      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2)
-      ctx.fill()
+      orbit.setPointerCapture?.(event.pointerId)
+      orbit.classList.add('is-dragging')
+      stopAuto()
     }
-    host._starRaf = requestAnimationFrame(draw)
+
+    function onPointerMove(event) {
+      if (!pointer || pointer.id !== event.pointerId) return
+      const delta = event.clientX - pointer.x
+      if (Math.abs(delta) > 8) pointer.moved = true
+      if (!pointer.moved) return
+      event.preventDefault()
+      const span = Math.min(390, Math.max(210, orbit.clientWidth * 0.29))
+      render(Math.max(-1.1, Math.min(1.1, delta / span)))
+    }
+
+    function onPointerUp(event) {
+      if (!pointer || pointer.id !== event.pointerId) return
+      const current = pointer
+      pointer = null
+      orbit.classList.remove('is-dragging')
+      orbit.releasePointerCapture?.(event.pointerId)
+      const delta = event.clientX - current.x
+      const elapsed = Math.max(1, performance.now() - current.at)
+      const velocity = delta / elapsed
+      suppressClick = Math.abs(delta) > 8
+      global.setTimeout(() => { suppressClick = false }, 80)
+      if (current.moved && (Math.abs(delta) > 54 || Math.abs(velocity) > 0.38)) {
+        setActive(activeIndex + (delta < 0 ? 1 : -1), 'drag')
+      } else {
+        render()
+        pauseAndResume()
+        if (!suppressClick && current.card === cards[activeIndex]) enterActive()
+      }
+    }
+
+    function onWheel(event) {
+      if (Math.abs(event.deltaX) + Math.abs(event.deltaY) < 8 || Date.now() < wheelLock) return
+      event.preventDefault()
+      wheelLock = Date.now() + 500
+      setActive(activeIndex + ((event.deltaX || event.deltaY) > 0 ? 1 : -1), 'wheel')
+    }
+
+    function onKeyDown(event) {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault(); setActive(activeIndex - 1, 'keyboard')
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault(); setActive(activeIndex + 1, 'keyboard')
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault(); enterActive()
+      }
+    }
+
+    function onParallax(event) {
+      if (reduced) return
+      const rect = root.getBoundingClientRect()
+      const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2
+      const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2
+      root.style.setProperty('--parallax-x', x.toFixed(3))
+      root.style.setProperty('--parallax-y', y.toFixed(3))
+    }
+
+    function listen(target, name, handler, options) {
+      if (!target) return
+      target.addEventListener(name, handler, options)
+      cleanups.push(() => target.removeEventListener(name, handler, options))
+    }
+
+    listen(orbit, 'pointerdown', onPointerDown)
+    listen(orbit, 'pointermove', onPointerMove, { passive: false })
+    listen(orbit, 'pointerup', onPointerUp)
+    listen(orbit, 'pointercancel', onPointerUp)
+    listen(orbit, 'wheel', onWheel, { passive: false })
+    listen(orbit, 'keydown', onKeyDown)
+    listen(orbit, 'mouseenter', stopAuto)
+    listen(orbit, 'mouseleave', () => scheduleAuto(5000))
+    listen(orbit, 'focusin', stopAuto)
+    listen(orbit, 'focusout', () => scheduleAuto(5000))
+    listen(root, 'pointermove', onParallax, { passive: true })
+    listen(root.querySelector('.orbit-prev'), 'click', () => setActive(activeIndex - 1, 'button'))
+    listen(root.querySelector('.orbit-next'), 'click', () => setActive(activeIndex + 1, 'button'))
+    listen(document, 'visibilitychange', () => document.hidden ? stopAuto() : scheduleAuto(5000))
+
+    root._setOrbitMetrics = (metrics) => {
+      root._orbitMetrics = { ...(root._orbitMetrics || {}), ...(metrics || {}) }
+      renderContext()
+    }
+    root._setActiveOrbitModule = (module) => {
+      const index = cards.findIndex((card) => card.dataset.orbitModule === module)
+      if (index >= 0) setActive(index, 'external')
+    }
+    root._visualCleanup = () => {
+      stopAuto()
+      cleanups.forEach((cleanup) => cleanup())
+      delete root._setOrbitMetrics
+      delete root._setActiveOrbitModule
+      delete root._visualCleanup
+    }
+
+    render()
+    scheduleAuto()
   }
 
-  resize()
-  draw()
-  const observer = new ResizeObserver(resize)
-  observer.observe(host.parentElement || host)
-  host._starCleanup = () => {
-    cancelAnimationFrame(host._starRaf)
-    observer.disconnect()
+  function destroyHomeVisuals(root) {
+    root?._visualCleanup?.()
+    if (root) {
+      root.dataset.visualsInit = ''
+      root.style.removeProperty('--parallax-x')
+      root.style.removeProperty('--parallax-y')
+    }
   }
-}
 
-function createProgram(gl, vertSrc, fragSrc) {
-  const vs = gl.createShader(gl.VERTEX_SHADER)
-  const fs = gl.createShader(gl.FRAGMENT_SHADER)
-  gl.shaderSource(vs, vertSrc)
-  gl.shaderSource(fs, fragSrc)
-  gl.compileShader(vs)
-  gl.compileShader(fs)
-  if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
-    return null
-  }
-  const program = gl.createProgram()
-  gl.attachShader(program, vs)
-  gl.attachShader(program, fs)
-  gl.linkProgram(program)
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null
-}
-
-function destroyHomeVisuals(root) {
-  root?.querySelector('.sky-webgl')?._webglCleanup?.()
-  root?.querySelector('.sky-stars')?._starCleanup?.()
-  if (root) {
-    root.dataset.visualsInit = ''
-    root.querySelector('.sky-webgl')?.remove()
-    root.querySelector('.sky-stars')?.remove()
-  }
-}
-
-  global.MiaoMiaoVisuals = { initHomeVisuals, destroyHomeVisuals };
-})(window);
+  global.JiuLiVisuals = { initHomeVisuals, destroyHomeVisuals }
+  global.MiaoMiaoVisuals = global.JiuLiVisuals
+})(window)

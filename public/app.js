@@ -8,11 +8,11 @@ const {
 } = platform
 
 if (!window.MiaoMiaoPlatform) {
-  console.error('[miaomiao] ui-platform.js failed to load')
+  console.error('[jiuli] ui-platform.js failed to load')
 }
 
 const PAGE_META = {
-  home: { title: '九天云阙', desc: 'MiaoMiao Agent Platform · 游龙 · 喵喵' },
+  home: { title: '九天云阙', desc: 'JiuLi Agent Platform · 游龙 · 九璃' },
   clawbot: { title: 'ClawBot', desc: '微信官方 Bot 接入 · Tencent iLink' },
   channels: { title: 'ClawBot', desc: '微信官方 Bot 接入 · Tencent iLink' },
   'personal-wechat': { title: 'PersonalWeChat', desc: '普通微信客户端 · Linux Desktop' },
@@ -293,6 +293,7 @@ function setOnline(online) {
 function switchPage(page) {
   if (page === 'channels') page = 'clawbot'
   if (page === 'agents') page = 'agent-center'
+  window.JiuLiShell?.setPage(page)
   const shell = document.querySelector('.shell')
   shell?.classList.add('page-transition')
   const prevHome = document.querySelector('.page.active[data-page="home"]')

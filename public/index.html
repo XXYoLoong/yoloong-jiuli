@@ -3,48 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0a0e14" />
-    <meta name="description" content="九天云阙 — ClawBot、PersonalWeChat 与 AgentCenter 统一控制台" />
+    <meta name="theme-color" content="#eef5fb" />
+    <meta name="description" content="九璃 JiuLi — ClawBot、PersonalWeChat 与 AgentCenter AI Agent Platform" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>MiaoMiao · 九天云阙</title>
+    <link rel="canonical" href="https://jiuli.yoloong.com/" />
+    <title>九璃 · JiuLi Agent Platform</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=2026082401" />
+    <link rel="stylesheet" href="/styles.css?v=2026082403" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <div class="app">
-      <header class="sidebar global-header">
-        <a class="brand" href="/">
-          <span class="brand-mark" aria-hidden="true">九</span>
+      <header class="sidebar global-header" data-header-theme="cloud">
+        <a class="brand" href="/" data-go="home" aria-label="返回九璃首页">
+          <span class="brand-mark" aria-hidden="true"><b>九</b></span>
           <div class="brand-text">
-            <strong>九天云阙</strong>
-            <small>JiuLi control plane</small>
+            <strong>九璃</strong>
+            <small>JiuLi</small>
           </div>
         </a>
-        <nav class="nav" aria-label="主导航">
-          <button type="button" class="nav-item active" data-page="home">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-            首页
-          </button>
+        <nav class="nav module-switcher" id="module-switcher" aria-label="核心模块切换">
           <button type="button" class="nav-item" data-page="clawbot">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10a4 4 0 1 1 8 0v1h1a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3h1V10Z"/></svg>
             ClawBot
           </button>
-          <button type="button" class="nav-item" data-page="personal-wechat">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10v8H7z"/><path d="M5 6h14v12H5z"/></svg>
-            PersonalWeChat
-          </button>
           <button type="button" class="nav-item" data-page="agent-center">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 1 4 4v1h2a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-2v1a4 4 0 0 1-8 0v-1H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3h2V7a4 4 0 0 1 4-4Z"/></svg>
             AgentCenter
           </button>
-          <button type="button" class="nav-item" data-page="system">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-            系统
+          <button type="button" class="nav-item" data-page="personal-wechat">
+            PersonalWeChat
           </button>
         </nav>
-        <div class="sidebar-foot">
-          <span id="sidebar-status" class="status-dot offline">连接中</span>
+        <div class="header-actions">
+          <button type="button" class="header-search-trigger" id="global-search-trigger" aria-label="打开全局搜索" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <span>搜索功能、Agent、账号…</span><kbd>Ctrl K</kbd>
+          </button>
+          <button type="button" class="header-icon-btn" id="notification-trigger" aria-label="打开通知中心" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9.7 21h4.6"/></svg>
+          </button>
+          <button type="button" class="account-trigger" id="account-trigger" aria-label="打开账户菜单" aria-expanded="false">
+            <span class="account-avatar">九</span><span>九璃</span><span aria-hidden="true">⌄</span>
+          </button>
+          <span id="sidebar-status" class="status-dot offline" hidden>连接中</span>
         </div>
       </header>
 
@@ -52,7 +52,7 @@
         <header class="topbar">
           <div>
             <h1 id="page-title">九天云阙</h1>
-            <p id="page-desc">MiaoMiao Agent Platform · 游龙 · 喵喵</p>
+            <p id="page-desc">JiuLi Agent Platform · 游龙 · 九璃</p>
           </div>
           <button type="button" class="btn btn-ghost" id="refresh-btn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -61,97 +61,149 @@
         </header>
 
         <main class="content" id="main-content" tabindex="-1">
-          <section class="page active" data-page="home">
+          <section class="page home-page active" data-page="home">
             <div id="home-portal" class="home-portal">
-              <div class="sky-backdrop" aria-hidden="true"></div>
-              <div class="home-hero">
-                <p class="home-kicker">九天云阙</p>
-                <h2 class="home-title">MiaoMiao</h2>
-                <p class="home-sub">游龙 · 喵喵 · 多 Channel + 多 Agent 平台</p>
+              <div class="home-sky-layer" data-parallax-depth="1" aria-hidden="true"></div>
+              <div class="home-mist-layer mist-far" data-parallax-depth="2" aria-hidden="true"></div>
+              <div class="home-mist-layer mist-near" data-parallax-depth="3" aria-hidden="true"></div>
+              <div class="home-hero-copy">
+                <p>九天宫阙 · Agent operations</p>
+                <h2>选择一座宫阙</h2>
               </div>
-              <div class="temple-grid">
-                <button type="button" class="temple-card temple-center" data-go="agent-center">
-                  <span class="temple-label">太虚主殿</span>
+              <div class="tri-module-orbit" id="tri-module-orbit" tabindex="0" role="application" aria-label="三星模块选择器。使用左右方向键切换，回车进入。">
+                <div class="orbit-cards">
+                <button type="button" class="orbit-card orbit-agent" data-orbit-module="agent-center" aria-label="AgentCenter Agent 能力中心">
+                  <span class="orbit-card-seal" aria-hidden="true">智</span>
+                  <span class="orbit-card-label">太虚主殿</span>
                   <strong>AgentCenter</strong>
-                  <small>Agent 创建 / 配置 / Memory / Tools / Model</small>
+                  <small>Agent 能力中心</small>
                   <em data-metric="agents">— Agents</em>
-                  <span class="temple-cta">进入 AgentCenter →</span>
+                  <span class="orbit-enter">进入模块 <b aria-hidden="true">→</b></span>
                 </button>
-                <button type="button" class="temple-card" data-go="clawbot">
-                  <span class="temple-label">左阙</span>
+                <button type="button" class="orbit-card orbit-claw" data-orbit-module="clawbot" aria-label="ClawBot 官方微信 Bot 通道">
+                  <span class="orbit-card-seal" aria-hidden="true">联</span>
+                  <span class="orbit-card-label">灵枢云桥</span>
                   <strong>ClawBot</strong>
-                  <small>微信官方 Bot · Tencent iLink</small>
+                  <small>官方微信 Bot 通道</small>
                   <em data-metric="clawbot">— 在线</em>
-                  <span class="temple-cta">进入 ClawBot →</span>
+                  <span class="orbit-enter">进入模块 <b aria-hidden="true">→</b></span>
                 </button>
-                <button type="button" class="temple-card" data-go="personal-wechat">
-                  <span class="temple-label">右阙</span>
+                <button type="button" class="orbit-card orbit-personal" data-orbit-module="personal-wechat" aria-label="PersonalWeChat 个人微信客户端">
+                  <span class="orbit-card-seal" aria-hidden="true">镜</span>
+                  <span class="orbit-card-label">青玉云镜</span>
                   <strong>PersonalWeChat</strong>
-                  <small>普通微信 · Linux Desktop</small>
+                  <small>个人微信客户端</small>
                   <em data-metric="personal">尚未登录</em>
-                  <span class="temple-cta">进入个人微信 →</span>
+                  <span class="orbit-enter">进入模块 <b aria-hidden="true">→</b></span>
                 </button>
-              </div>
-            </div>
-          </section>
-
-          <section class="page" data-page="agent-center" hidden>
-            <div class="agent-center-layout">
-              <aside class="ac-nav panel"><div class="panel-head"><h2>Agents</h2></div><div id="agent-center-list" class="panel-body list"></div>
-                <div class="panel-body toolbar" style="border-top:1px solid var(--border)"><input id="agent-center-name" class="input" placeholder="新 Agent 名称" /><button type="button" class="btn btn-primary" id="agent-center-create">创建</button></div>
-              </aside>
-              <section class="ac-main panel"><div id="agent-center-workspace" class="panel-body stack"></div></section>
-              <aside class="ac-inspector panel"><div id="agent-center-inspector" class="panel-body stack"></div></aside>
-            </div>
-          </section>
-
-          <section class="page" data-page="personal-wechat" hidden>
-            <div class="pwx-page-intro">
-              <div>
-                <p class="pwx-eyebrow">Persistent desktop channel</p>
-                <h2>个人微信运行台</h2>
-                <p>浏览器只连接画面；关闭页面不会退出微信，也不会停止 Runtime。</p>
-              </div>
-              <div id="pwx-status" class="pwx-status-rail" aria-live="polite"></div>
-            </div>
-            <div class="pwx-layout">
-              <aside class="pwx-side-wrap" aria-label="PersonalWeChat 控制台"><div id="pwx-side"></div></aside>
-              <section class="pwx-viewer-wrap" aria-label="微信远程窗口">
-                <div class="pwx-viewer-chrome">
-                  <div class="pwx-window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-                  <div class="pwx-viewer-title"><strong>Linux WeChat</strong><span>RemoteWechatView</span></div>
-                  <span class="pwx-viewer-persistence">会话独立运行</span>
                 </div>
-                <div id="pwx-viewer" class="pwx-viewer-body"></div>
+                <button type="button" class="orbit-arrow orbit-prev" aria-label="上一个模块">←</button>
+                <button type="button" class="orbit-arrow orbit-next" aria-label="下一个模块">→</button>
+                <p class="orbit-hint">拖动、滚轮或方向键切换 · 仅中央宫阙可进入</p>
+              </div>
+              <section class="orbit-context" id="orbit-context" aria-live="polite">
+                <div class="orbit-context-mark" aria-hidden="true">智</div>
+                <div class="orbit-context-copy"><span>当前模块</span><strong>AgentCenter</strong><small>Agent 能力中心</small></div>
+                <dl class="orbit-context-metrics"></dl>
               </section>
+              <div class="orbit-live-note"><span></span> 三星系统缓慢运行中</div>
             </div>
           </section>
 
-          <section class="page" data-page="clawbot" hidden>
-            <div class="notice-banner">
-              当前 iLink ClawBot 配置<strong>仅支持私聊</strong>，不支持群聊消息接入与回复。
-            </div>
-            <div class="toolbar">
-              <input id="account-name-input" maxlength="120" placeholder="新账号显示名" class="input" />
-              <button type="button" class="btn btn-primary" id="add-account-btn">添加微信账号</button>
-            </div>
-            <div class="panel">
-              <div class="panel-head"><h2>微信 Channel Accounts</h2></div>
-              <div class="panel-body">
-                <div class="accounts-grid" id="accounts-grid"></div>
+          <section class="page module-page" data-page="agent-center" hidden>
+            <div class="module-frame" data-module-frame="agent-center">
+              <aside class="module-local-nav" aria-label="AgentCenter 本地导航">
+                <div class="module-local-head"><span class="module-local-mark">智</span><div><strong>AgentCenter</strong><small>智能体能力中心</small></div><button type="button" class="module-nav-toggle" aria-label="折叠本地导航">«</button></div>
+                <nav>
+                  <button type="button" class="module-local-item active" data-local-section="agent-center-list"><span>◇</span><b>智能体列表</b></button>
+                  <button type="button" class="module-local-item" data-local-section="agent-center-workspace"><span>文</span><b>Prompt / Persona</b></button>
+                  <button type="button" class="module-local-item" data-page-jump="models"><span>模</span><b>Models</b></button>
+                  <button type="button" class="module-local-item" data-page-jump="memory"><span>忆</span><b>Memory</b></button>
+                  <button type="button" class="module-local-item" data-page-jump="tools"><span>器</span><b>Tools</b></button>
+                  <button type="button" class="module-local-item" data-local-section="agent-center-inspector"><span>行</span><b>Runtime / Versions</b></button>
+                  <button type="button" class="module-local-item" data-page-jump="debug"><span>试</span><b>调试</b></button>
+                </nav>
+              </aside>
+              <div class="module-canvas">
+                <header class="module-title"><div><span>Agent intelligence owner</span><h2>AgentCenter</h2><p>创建、配置并验证九璃的智能体能力。</p></div></header>
+                <div class="agent-center-layout">
+                  <aside class="ac-nav panel"><div class="panel-head"><h2>智能体列表</h2></div><div id="agent-center-list" class="panel-body list"></div>
+                    <div class="panel-body toolbar"><input id="agent-center-name" class="input" placeholder="新 Agent 名称" /><button type="button" class="btn btn-primary" id="agent-center-create">创建</button></div>
+                  </aside>
+                  <section class="ac-main panel"><div id="agent-center-workspace" class="panel-body stack"></div></section>
+                  <aside class="ac-inspector panel"><div id="agent-center-inspector" class="panel-body stack"></div></aside>
+                </div>
               </div>
             </div>
-            <div class="panel" style="margin-top:16px">
-              <div class="panel-head"><h2>Agent 绑定</h2></div>
-              <div class="panel-body stack">
-                <p class="panel-meta">为 ClawBot 账号指定默认 Agent。详细配置请前往 AgentCenter。</p>
-                <div class="grid-2">
-                  <select id="bind-account-select" class="select" aria-label="选择微信账号"></select>
-                  <select id="bind-agent-select" class="select" aria-label="选择 Agent"></select>
+          </section>
+
+          <section class="page module-page" data-page="personal-wechat" hidden>
+            <div class="module-frame" data-module-frame="personal-wechat">
+              <aside class="module-local-nav" aria-label="PersonalWeChat 本地导航">
+                <div class="module-local-head"><span class="module-local-mark">镜</span><div><strong>PersonalWeChat</strong><small>个人微信客户端</small></div><button type="button" class="module-nav-toggle" aria-label="折叠本地导航">«</button></div>
+                <nav>
+                  <button type="button" class="module-local-item active" data-local-section="pwx-viewer"><span>⌂</span><b>概览</b></button>
+                  <button type="button" class="module-local-item" data-local-section="pwx-account"><span>人</span><b>微信账号</b></button>
+                  <button type="button" class="module-local-item" data-local-section="pwx-viewer"><span>窗</span><b>Remote View</b></button>
+                  <button type="button" class="module-local-item" data-local-pwx-panel="runtime"><span>行</span><b>Runtime</b></button>
+                  <button type="button" class="module-local-item" data-local-pwx-panel="events"><span>录</span><b>最近事件</b></button>
+                  <button type="button" class="module-local-item" data-local-section="pwx-agent"><span>智</span><b>Agent 绑定</b></button>
+                </nav>
+              </aside>
+              <div class="module-canvas">
+                <div class="pwx-page-intro">
+                  <div>
+                    <p class="pwx-eyebrow">Persistent desktop channel</p>
+                    <h2>PersonalWeChat</h2>
+                    <p>浏览器只连接画面；关闭页面不会退出微信，也不会停止 Runtime。</p>
+                  </div>
+                  <div id="pwx-status" class="pwx-status-rail" aria-live="polite"></div>
                 </div>
-                <div class="bind-preview" id="bind-preview">选择账号后可预览当前绑定信息</div>
-                <div class="actions">
-                  <button type="button" class="btn btn-primary" id="bind-agent-btn">保存绑定</button>
+                <div class="pwx-layout">
+                  <section class="pwx-viewer-wrap" data-component="RemoteWechatView" aria-label="微信远程窗口">
+                    <div class="pwx-viewer-chrome">
+                      <div class="pwx-window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                      <div class="pwx-viewer-title"><strong>Remote View</strong><span>Linux WeChat · realtime</span></div>
+                      <span class="pwx-viewer-persistence">会话独立运行</span>
+                    </div>
+                    <div id="pwx-viewer" class="pwx-viewer-body"></div>
+                  </section>
+                  <aside class="pwx-side-wrap" aria-label="PersonalWeChat 控制台"><div id="pwx-side"></div></aside>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="page module-page" data-page="clawbot" hidden>
+            <div class="module-frame" data-module-frame="clawbot">
+              <aside class="module-local-nav" aria-label="ClawBot 本地导航">
+                <div class="module-local-head"><span class="module-local-mark">联</span><div><strong>ClawBot</strong><small>官方微信 Bot 通道</small></div><button type="button" class="module-nav-toggle" aria-label="折叠本地导航">«</button></div>
+                <nav>
+                  <button type="button" class="module-local-item active" data-local-section="clawbot-overview"><span>⌂</span><b>概览</b></button>
+                  <button type="button" class="module-local-item" data-local-section="clawbot-accounts"><span>链</span><b>微信连接</b></button>
+                  <button type="button" class="module-local-item" data-local-section="clawbot-accounts"><span>户</span><b>账号管理</b></button>
+                  <button type="button" class="module-local-item" data-local-section="clawbot-binding"><span>智</span><b>Agent 绑定</b></button>
+                </nav>
+              </aside>
+              <div class="module-canvas" id="clawbot-overview">
+                <header class="module-title"><div><span>Official WeChat Bot channel</span><h2>ClawBot</h2><p>腾讯 iLink 连接、账号管理与 Agent 路由。</p></div></header>
+                <div class="notice-banner">当前 iLink ClawBot 配置<strong>仅支持私聊</strong>，不支持群聊消息接入与回复。</div>
+                <div class="toolbar" id="clawbot-accounts-toolbar">
+                  <input id="account-name-input" maxlength="120" placeholder="新账号显示名" class="input" />
+                  <button type="button" class="btn btn-primary" id="add-account-btn">添加微信账号</button>
+                </div>
+                <div class="panel" id="clawbot-accounts">
+                  <div class="panel-head"><h2>微信 Channel Accounts</h2></div>
+                  <div class="panel-body"><div class="accounts-grid" id="accounts-grid"></div></div>
+                </div>
+                <div class="panel" id="clawbot-binding">
+                  <div class="panel-head"><h2>Agent 绑定</h2></div>
+                  <div class="panel-body stack">
+                    <p class="panel-meta">为 ClawBot 账号指定默认 Agent。详细配置只在 AgentCenter 中编辑。</p>
+                    <div class="grid-2"><select id="bind-account-select" class="select" aria-label="选择微信账号"></select><select id="bind-agent-select" class="select" aria-label="选择 Agent"></select></div>
+                    <div class="bind-preview" id="bind-preview">选择账号后可预览当前绑定信息</div>
+                    <div class="actions"><button type="button" class="btn btn-primary" id="bind-agent-btn">保存绑定</button><button type="button" class="btn btn-secondary" data-page-jump="agent-center">前往 AgentCenter 编辑</button></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -300,6 +352,43 @@
       </div>
     </div>
 
+    <div class="global-command" id="global-search-panel" hidden>
+      <button class="global-overlay-backdrop" type="button" data-global-close aria-label="关闭全局搜索"></button>
+      <section class="global-command-card" role="dialog" aria-modal="true" aria-labelledby="global-search-title">
+        <header class="global-command-head">
+          <span class="global-command-mark" aria-hidden="true">⌕</span>
+          <div>
+            <h2 id="global-search-title">全局搜索</h2>
+            <p>快速前往九璃的模块与工作区</p>
+          </div>
+          <kbd>Esc</kbd>
+        </header>
+        <label class="global-search-field">
+          <span class="sr-only">搜索模块或功能</span>
+          <input id="global-search-input" type="search" autocomplete="off" placeholder="搜索模块、Agent 或系统功能…" />
+        </label>
+        <div class="global-command-list" id="global-search-results">
+          <button type="button" data-command-label="ClawBot 微信 接入 账号" data-page-jump="clawbot"><span>ClawBot</span><small>微信接入与账号绑定</small></button>
+          <button type="button" data-command-label="AgentCenter Agent 智能体 编辑" data-page-jump="agent-center"><span>AgentCenter</span><small>智能体配置中心</small></button>
+          <button type="button" data-command-label="PersonalWeChat 个人微信 远程客户端" data-page-jump="personal-wechat"><span>PersonalWeChat</span><small>个人微信远程工作台</small></button>
+          <button type="button" data-command-label="系统 模型 Tools Memory 历史 调试" data-page-jump="system"><span>系统与工具</span><small>模型、记忆、记录与调试</small></button>
+        </div>
+        <p class="global-command-empty" id="global-search-empty" hidden>没有匹配的入口</p>
+      </section>
+    </div>
+
+    <aside class="global-drawer" id="notification-panel" hidden aria-labelledby="notification-title">
+      <div class="global-drawer-head"><div><span class="eyebrow">NOTIFICATIONS</span><h2 id="notification-title">通知</h2></div><button type="button" data-global-close aria-label="关闭通知">×</button></div>
+      <div class="global-empty-state"><span aria-hidden="true">◌</span><strong>暂无需要处理的通知</strong><p>账号异常、运行时告警和审批事项会出现在这里。</p></div>
+    </aside>
+
+    <div class="account-popover" id="account-menu" hidden>
+      <header><span class="account-avatar" aria-hidden="true">九</span><div><strong>九璃工作台</strong><small>本地管理会话</small></div></header>
+      <button type="button" data-page-jump="system">系统与工具 <span>→</span></button>
+      <button type="button" data-page-jump="models">模型配置 <span>→</span></button>
+      <p>当前外观：云宫明昼</p>
+    </div>
+
     <div class="toast" id="toast" hidden></div>
 
     <div class="modal" id="qr-modal" hidden>
@@ -318,9 +407,9 @@
     </div>
 
     <script src="/js/ui-utils.js?v=2026082025"></script>
-    <script src="/js/home-visuals.js?v=2026082025"></script>
-    <script src="/js/ui-platform.js?v=2026082401"></script>
-    <script src="/boot.js?v=2026082120"></script>
-    <script src="/app.js?v=2026082120"></script>
+    <script src="/js/home-visuals.js?v=2026082404"></script>
+    <script src="/js/ui-platform.js?v=2026082403"></script>
+    <script src="/boot.js?v=2026082403"></script>
+    <script src="/app.js?v=2026082403"></script>
   </body>
 </html>

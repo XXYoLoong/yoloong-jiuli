@@ -2,7 +2,7 @@ import { escapeHtml, formatTime, statusBadge } from './ui-utils.mjs'
 import { initHomeVisuals, destroyHomeVisuals } from './home-visuals.mjs'
 
 export const HOME_PAGE_META = {
-  home: { title: '九天云阙', desc: 'MiaoMiao Agent Platform · 游龙 · 喵喵' },
+  home: { title: '九天云阙', desc: 'JiuLi Agent Platform · 游龙 · 九璃' },
   clawbot: { title: 'ClawBot', desc: '微信官方 Bot 接入 · Tencent iLink' },
   'personal-wechat': { title: 'PersonalWeChat', desc: '普通微信客户端 · Linux Desktop' },
   'agent-center': { title: 'AgentCenter', desc: '太虚主殿 · Agent 能力中心' },
@@ -22,40 +22,22 @@ export async function renderHomePortal({ fetchJson, onNavigate }) {
   const personalOnline = metrics.personalWechatOnline ?? 0
   const agents = metrics.enabledAgents ?? 0
 
-  root.innerHTML = `
-    <div class="sky-backdrop" aria-hidden="true"></div>
-    <div class="home-hero">
-      <p class="home-kicker">九天云阙</p>
-      <h2 class="home-title">MiaoMiao</h2>
-      <p class="home-sub">游龙 · 喵喵 · 多 Channel + 多 Agent 平台</p>
-    </div>
-    <div class="temple-grid">
-      <button type="button" class="temple-card temple-center" data-go="agent-center">
-        <span class="temple-label">太虚主殿</span>
-        <strong>AgentCenter</strong>
-        <small>Agents / Memory / Tools / Models</small>
-        <em>${agents} Agents</em>
-      </button>
-      <button type="button" class="temple-card" data-go="clawbot">
-        <span class="temple-label">左阙</span>
-        <strong>ClawBot</strong>
-        <small>微信官方 Bot · iLink</small>
-        <em>${clawbotOnline} 在线</em>
-      </button>
-      <button type="button" class="temple-card" data-go="personal-wechat">
-        <span class="temple-label">右阙</span>
-        <strong>PersonalWeChat</strong>
-        <small>普通微信 · Linux Desktop</small>
-        <em>${personalOnline > 0 ? `${personalOnline} 在线` : '尚未登录'}</em>
-      </button>
-    </div>
-  `
-
-  root.querySelectorAll('[data-go]').forEach((button) => {
-    button.addEventListener('click', () => onNavigate(button.dataset.go))
-  })
-
+  const agentEl = root.querySelector('[data-metric="agents"]')
+  const clawbotEl = root.querySelector('[data-metric="clawbot"]')
+  const personalEl = root.querySelector('[data-metric="personal"]')
+  if (agentEl) agentEl.textContent = `${agents} Agents`
+  if (clawbotEl) clawbotEl.textContent = `${clawbotOnline} 在线`
+  if (personalEl) personalEl.textContent = personalOnline > 0 ? `${personalOnline} 在线` : '尚未登录'
+  root._orbitMetrics = {
+    enabledAgents: agents,
+    defaultModel: metrics.defaultModel || '待配置',
+    connectedWechatAccounts: clawbotOnline,
+    clawbotStatus: clawbotOnline > 0 ? '路由正常' : '待接入',
+    personalWechatOnline: personalOnline > 0 ? `${personalOnline} 在线` : '未登录',
+    remoteViewStatus: personalOnline > 0 ? '可连接' : '待启动',
+  }
   initHomeVisuals(root)
+  root._setOrbitMetrics?.(root._orbitMetrics)
 }
 
 export function renderAgentCenterWorkspace({ agents, selectedAgent, versions, bindings, onSelect, onSave }) {
