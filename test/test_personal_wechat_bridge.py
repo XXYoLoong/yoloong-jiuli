@@ -142,6 +142,29 @@ class DurableJsonlTests(unittest.TestCase):
             restarted.close()
 
 
+class OcrFallbackTests(unittest.TestCase):
+    def test_private_unread_row_becomes_inbound_candidate(self):
+        name, preview, clock = bridge._parse_ocr_chat_row("游龙 15:21\n测试2\n")
+        self.assertEqual((name, preview, clock), ("游龙", "测试2", "15:21"))
+        candidate = bridge._candidate_from_ocr_row(name, preview, clock)
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["conversation_type"], "private")
+        self.assertEqual(candidate["sender_name"], "游龙")
+        self.assertEqual(candidate["content"], "测试2")
+        self.assertFalse(candidate["mentioned_me"])
+
+    def test_group_mention_row_preserves_sender_and_mention(self):
+        candidate = bridge._candidate_from_ocr_row(
+            "YoLoong", "[You were mentioned] 游龙: @LI 在吗", "15:22"
+        )
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["conversation_type"], "group")
+        self.assertEqual(candidate["conversation_id"], "YoLoong")
+        self.assertEqual(candidate["sender_name"], "游龙")
+        self.assertEqual(candidate["content"], "@LI 在吗")
+        self.assertTrue(candidate["mentioned_me"])
+
+
 class LoopTests(unittest.TestCase):
     def test_unavailable_source_backs_off_and_shutdown_is_graceful(self):
         class FakeStore:

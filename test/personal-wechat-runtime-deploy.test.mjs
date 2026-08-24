@@ -119,3 +119,12 @@ test('native sender verifies visible conversation selection before typing', asyn
   assert.match(selector, /tesseract/)
   assert.match(selector, /xdotool.*click/)
 })
+
+test('bridge falls back to unread chat-list OCR on a bounded reconciliation loop', async () => {
+  const bridge = await readFile(join(root, 'scripts', 'personal-wechat', 'bridge.py'), 'utf8')
+  const runner = await readFile(join(runtimeDir, 'runtime-bridge.sh'), 'utf8')
+  assert.match(bridge, /class OcrChatListScanner/)
+  assert.match(bridge, /class FallbackScanner/)
+  assert.match(bridge, /ocr_chat_list/)
+  assert.match(runner, /--reconcile-seconds 10/)
+})

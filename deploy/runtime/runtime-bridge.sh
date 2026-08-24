@@ -11,4 +11,5 @@ test -f "$BRIDGE"
 
 exec /usr/bin/python3 "$BRIDGE" \
   --account-id "$ACCOUNT_ID" \
-  --session-env "$SESSION_ENV"
+  --session-env "$SESSION_ENV" \
+  --reconcile-seconds 10

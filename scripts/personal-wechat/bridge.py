@@ -472,6 +472,205 @@ class AtspiScanner:
         return events
 
 
+OCR_SYSTEM_CONVERSATIONS = {
+    "weixin team",
+    "wechat team",
+    "tencent news",
+    "文件传输助手",
+}
+
+
+def _parse_ocr_chat_row(text: str) -> tuple[str, str, str]:
+    """Return conversation name, preview and clock from one chat-list row."""
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return "", "", ""
+    header_index = next(
+        (index for index, line in enumerate(lines) if re.search(r"(?:^|\s)(?:[01]?\d|2[0-3]):[0-5]\d\s*$", line)),
+        0,
+    )
+    header = lines[header_index]
+    clock = ""
+    match = re.search(r"(?:^|\s)((?:[01]?\d|2[0-3]):[0-5]\d)\s*$", header)
+    if match:
+        clock = match.group(1)
+        header = header[:match.start()].strip()
+    name = header.strip(" ·•|")
+    preview = " ".join(lines[header_index + 1:]).strip()
+    return name, preview, clock
+
+
+def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dict[str, Any]]:
+    name = re.sub(r"\s+", " ", name).strip()
+    preview = re.sub(r"\s+", " ", preview).strip()
+    if not name or not preview or name.casefold() in OCR_SYSTEM_CONVERSATIONS:
+        return None
+
+    mention_marker = bool(re.search(r"\[(?:you were mentioned|有人@我)\]|有人@我", preview, re.I))
+    content = re.sub(r"^\[(?:you were mentioned|有人@我)\]\s*", "", preview, flags=re.I).strip()
+    known_group = name.casefold() == "yoloong"
+    sender_name = name
+    sender_match = re.match(r"^([^:：]{1,40})[:：]\s*(.+)$", content)
+    if sender_match and (known_group or mention_marker):
+        sender_name = sender_match.group(1).strip()
+        content = sender_match.group(2).strip()
+    mentioned = mention_marker or bool(re.search(r"@\s*(?:li|九璃喵|游龙喵)", content, re.I))
+    is_group = known_group or mention_marker
+    if not content:
+        return None
+    conversation_id = name if is_group else f"conv_ocr_{hashlib.sha1(name.encode('utf-8')).hexdigest()[:16]}"
+    return {
+        "conversation_id": conversation_id,
+        "conversation_name": name,
+        "conversation_type": "group" if is_group else "private",
+        "sender_id": None,
+        "sender_name": sender_name,
+        "content": content,
+        "mentioned_me": mentioned,
+        "source": ["ocr_chat_list"],
+        "source_event_id": f"ocr-chat-list\x1f{name}\x1f{preview}\x1f{clock}",
+    }
+
+
+class OcrChatListScanner:
+    """Read-only fallback for Linux WeChat builds without a useful AT-SPI tree."""
+
+    def __init__(self, profile: Path) -> None:
+        self.work_dir = profile / "bridge" / "ocr"
+        self.work_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    @staticmethod
+    def _largest_wechat_window() -> tuple[int, int, int, int, int]:
+        if not shutil.which("xdotool") or not shutil.which("import") or not shutil.which("tesseract"):
+            raise SourceUnavailable("OCR bridge dependencies are unavailable")
+        found = subprocess.run(
+            ["xdotool", "search", "--onlyvisible", "--class", "wechat"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        best: Optional[tuple[int, int, int, int, int]] = None
+        best_area = 0
+        for raw in found.stdout.splitlines():
+            if not raw.strip().isdigit():
+                continue
+            window_id = int(raw.strip())
+            geometry = subprocess.run(
+                ["xdotool", "getwindowgeometry", "--shell", str(window_id)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+            )
+            values = dict(re.findall(r"^(X|Y|WIDTH|HEIGHT)=(-?\d+)$", geometry.stdout, re.M))
+            if not all(key in values for key in ("X", "Y", "WIDTH", "HEIGHT")):
+                continue
+            x, y, width, height = (int(values[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
+            area = width * height
+            if width >= 600 and height >= 500 and area > best_area:
+                best = (window_id, x, y, width, height)
+                best_area = area
+        if best is None:
+            raise SourceUnavailable("visible WeChat main window not found")
+        return best
+
+    @staticmethod
+    def _has_unread_badge(image: Any) -> bool:
+        red_pixels = 0
+        for red, green, blue in image.convert("RGB").getdata():
+            if red >= 205 and green <= 125 and blue <= 125 and red - green >= 80:
+                red_pixels += 1
+        return red_pixels >= 18
+
+    def scan(self, *, dbus_hint: bool = False) -> list[dict[str, Any]]:
+        del dbus_hint
+        try:
+            from PIL import Image, ImageOps
+        except ImportError as exc:
+            raise SourceUnavailable(f"OCR image support unavailable: {exc}") from exc
+
+        _window_id, win_x, win_y, width, height = self._largest_wechat_window()
+        capture_path = self.work_dir / "chat-list.png"
+        captured = subprocess.run(
+            ["import", "-window", "root", str(capture_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if captured.returncode != 0:
+            raise SourceUnavailable(f"desktop capture failed: {captured.stderr.strip()[:160]}")
+
+        list_left = win_x + 64
+        first_row_top = win_y + 72
+        row_height = 71
+        list_width = min(220, max(180, width // 3))
+        max_rows = min(10, max(0, (height - 72) // row_height))
+        candidates: list[dict[str, Any]] = []
+        try:
+            with Image.open(capture_path) as desktop:
+                for index in range(max_rows):
+                    row_top = first_row_top + index * row_height
+                    badge = desktop.crop((list_left + 35, row_top + 1, list_left + 66, row_top + 31))
+                    if not self._has_unread_badge(badge):
+                        continue
+                    text_image = desktop.crop((
+                        list_left + 60,
+                        row_top,
+                        list_left + list_width,
+                        row_top + row_height,
+                    ))
+                    ocr_parts: list[str] = []
+                    regions = (
+                        ("header", text_image.crop((0, 0, text_image.width, 38))),
+                        ("preview", text_image.crop((0, 35, text_image.width, text_image.height))),
+                    )
+                    for region_name, region in regions:
+                        prepared = region.convert("L").resize(
+                            (region.width * 4, region.height * 4),
+                            Image.Resampling.LANCZOS,
+                        )
+                        prepared = ImageOps.autocontrast(prepared)
+                        row_path = self.work_dir / f"row-{index}-{region_name}.png"
+                        prepared.save(row_path)
+                        result = subprocess.run(
+                            ["tesseract", str(row_path), "stdout", "-l", "chi_sim+eng", "--psm", "7"],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                            check=False,
+                        )
+                        if result.returncode == 0 and result.stdout.strip():
+                            ocr_parts.append(result.stdout.strip())
+                    if not ocr_parts:
+                        continue
+                    name, preview, clock = _parse_ocr_chat_row("\n".join(ocr_parts))
+                    candidate = _candidate_from_ocr_row(name, preview, clock)
+                    if candidate is not None:
+                        candidates.append(candidate)
+        except OSError as exc:
+            raise SourceUnavailable(f"OCR chat-list scan failed: {exc}") from exc
+        return candidates
+
+
+class FallbackScanner:
+    def __init__(self, primary: Any, fallback: Any) -> None:
+        self.primary = primary
+        self.fallback = fallback
+
+    def scan(self, *, dbus_hint: bool = False) -> list[dict[str, Any]]:
+        try:
+            return self.primary.scan(dbus_hint=dbus_hint)
+        except SourceUnavailable:
+            return self.fallback.scan(dbus_hint=dbus_hint)
+
+
 class AtspiWakeSource:
     """AT-SPI listeners are wake signals; semantic extraction stays in scanner."""
 
@@ -726,7 +925,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         return 2
     store = RuntimeStateStore(config.database, config.account_id, config.generation)
     sink = DurableEventSink(config.inbox)
-    scanner = AtspiScanner()
+    atspi_scanner = AtspiScanner()
+    scanner = FallbackScanner(atspi_scanner, OcrChatListScanner(config.profile))
     bridge = Bridge(
         config,
         store,
@@ -735,7 +935,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         heartbeat_seconds=args.heartbeat_seconds,
         reconcile_seconds=args.reconcile_seconds,
     )
-    bridge.event_source = AtspiWakeSource(scanner, bridge.wake)
+    bridge.event_source = AtspiWakeSource(atspi_scanner, bridge.wake)
     bridge.dbus_source = DbusNotificationSource(bridge.wake)
     signal.signal(signal.SIGTERM, bridge.request_stop)
     signal.signal(signal.SIGINT, bridge.request_stop)
