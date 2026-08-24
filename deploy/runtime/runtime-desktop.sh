@@ -9,15 +9,17 @@ RELEASE_ROOT=/opt/yoloong/jiuli/core/current
 RESOLVER="$RELEASE_ROOT/deploy/runtime/pwx-runtime-config.mjs"
 SESSION_RUNNER="$RELEASE_ROOT/deploy/runtime/runtime-xpra-session.sh"
 RUNTIME_DIR="/run/personal-wechat-${ACCOUNT_ID}"
+NODE_BIN="${JIULI_NODE_BIN:-/opt/node-v24/bin/node}"
 
 test -x "$RESOLVER"
 test -x "$SESSION_RUNNER"
+test -x "$NODE_BIN"
 test -d "$RUNTIME_DIR"
 
-PROFILE="$(node "$RESOLVER" "$ACCOUNT_ID" profile)"
-DISPLAY_ID="$(node "$RESOLVER" "$ACCOUNT_ID" display)"
-XPRA_PORT="$(node "$RESOLVER" "$ACCOUNT_ID" port)"
-GENERATION="$(node "$RESOLVER" "$ACCOUNT_ID" generation)"
+PROFILE="$("$NODE_BIN" "$RESOLVER" "$ACCOUNT_ID" profile)"
+DISPLAY_ID="$("$NODE_BIN" "$RESOLVER" "$ACCOUNT_ID" display)"
+XPRA_PORT="$("$NODE_BIN" "$RESOLVER" "$ACCOUNT_ID" port)"
+GENERATION="$("$NODE_BIN" "$RESOLVER" "$ACCOUNT_ID" generation)"
 
 [[ "$DISPLAY_ID" =~ ^[0-9]{1,4}$ ]] || exit 65
 [[ "$XPRA_PORT" =~ ^[0-9]{1,5}$ ]] || exit 65

@@ -16,6 +16,7 @@ test('JiuLi Core deploy remains isolated during staging', async () => {
   assert.match(install, /set_env MIAOMIAO_DATA_DIR "\$DATA_DIR"/)
   assert.match(install, /set_env MIAOMIAO_DISABLE_WORKERS true/)
   assert.match(install, /set_env PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''/)
+  assert.match(install, /set_env PERSONAL_WECHAT_PROFILE_ROOT \/var\/lib\/miaomiao-core\/personal-wechat-v2\/profiles/)
   assert.match(install, /SHASUMS256\.txt/)
   assert.match(install, /apt-get install -y --no-install-recommends sqlite3/)
   assert.match(install, /sqlite3 .*\.backup/)

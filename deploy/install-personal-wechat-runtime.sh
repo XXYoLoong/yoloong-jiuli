@@ -9,13 +9,15 @@ RELEASE_ROOT=/opt/yoloong/jiuli/core/current
 RUNTIME_SOURCE="$RELEASE_ROOT/deploy/runtime"
 SYSTEMD_SOURCE="$RELEASE_ROOT/deploy/systemd"
 CORE_SERVICE="${JIULI_CORE_SERVICE:-jiuli-core.service}"
+PROFILE_ROOT="${PERSONAL_WECHAT_PROFILE_ROOT:-/var/lib/miaomiao-core/personal-wechat-v2/profiles}"
 
 test "$SCRIPT_DIR" = "$RELEASE_ROOT/deploy" || {
   echo "installer must run from $RELEASE_ROOT/deploy" >&2
   exit 78
 }
 id miaomiao >/dev/null 2>&1
-test -d /var/lib/miaomiao-core/personal-wechat/profiles
+test -d "$PROFILE_ROOT"
+test -x /opt/node-v24/bin/node
 test -f "$RUNTIME_SOURCE/pwx-runtime-config.mjs"
 test -f "$RUNTIME_SOURCE/runtime-desktop.sh"
 test -f "$RUNTIME_SOURCE/runtime-xpra-session.sh"
@@ -63,7 +65,7 @@ for script in \
   "$RUNTIME_SOURCE/jiuli-pwx-runtime-ctl"; do
   bash -n "$script"
 done
-node --check "$RUNTIME_SOURCE/pwx-runtime-config.mjs"
+/opt/node-v24/bin/node --check "$RUNTIME_SOURCE/pwx-runtime-config.mjs"
 
 if systemctl cat "$CORE_SERVICE" >/dev/null 2>&1; then
   core_nnp="$(systemctl show "$CORE_SERVICE" -p NoNewPrivileges --value)"

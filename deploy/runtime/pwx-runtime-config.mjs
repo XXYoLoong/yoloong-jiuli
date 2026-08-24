@@ -31,7 +31,9 @@ try {
 }
 
 if (!row || row.desired_state !== 'running' || row.remote_transport !== 'xpra') process.exit(69)
-const profilesRoot = realpathSync(join(dataDir, 'personal-wechat', 'profiles'))
+const profilesRoot = realpathSync(resolve(
+  process.env.PERSONAL_WECHAT_PROFILE_ROOT || join(dataDir, 'personal-wechat', 'profiles'),
+))
 const profile = realpathSync(row.profile_path)
 const profileRelative = relative(profilesRoot, profile)
 if (!profileRelative || profileRelative === '..' || profileRelative.startsWith(`..${sep}`)) process.exit(65)
