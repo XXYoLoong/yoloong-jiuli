@@ -38,7 +38,9 @@ done
 active_mode="$(xrandr --current 2>/dev/null | awk '/ connected / {print $3; exit}' | cut -d+ -f1)"
 [ "$active_mode" = '1280x800' ]
 
-openbox --sm-disable >>"$PWX_PROFILE/openbox.log" 2>&1 &
+if [ "${PWX_XPRA_VIEW_MODE:-desktop}" = 'desktop' ]; then
+  openbox --sm-disable >>"$PWX_PROFILE/openbox.log" 2>&1 &
+fi
 
 # The outer profile flock is the sole same-profile concurrency authority.
 exec "$WECHAT_BIN" --no-sandbox

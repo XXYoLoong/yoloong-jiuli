@@ -15,6 +15,20 @@ DISPLAY=":${PWX_DISPLAY_ID}"
 ATSPI_SOCKET="$RUNTIME_DIR/at-spi/bus_${PWX_DISPLAY_ID}"
 SESSION_ENV="$RUNTIME_DIR/session.env"
 WECHAT_INNER=/opt/yoloong/jiuli/core/current/deploy/runtime/wechat-inner-launch.sh
+XPRA_VIEW_MODE="${PERSONAL_WECHAT_XPRA_VIEW_MODE:-seamless}"
+
+case "$XPRA_VIEW_MODE" in
+  seamless)
+    XPRA_SUBCOMMAND=start
+    ;;
+  desktop)
+    XPRA_SUBCOMMAND=start-desktop
+    ;;
+  *)
+    printf 'invalid PERSONAL_WECHAT_XPRA_VIEW_MODE: %s\n' "$XPRA_VIEW_MODE" >&2
+    exit 64
+    ;;
+esac
 
 install -d -m 0700 "$RUNTIME_DIR/xpra" "$RUNTIME_DIR/at-spi"
 test -x "$WECHAT_INNER"
@@ -26,6 +40,7 @@ fi
 test -n "$ATSPI_LAUNCHER"
 
 export DISPLAY HOME="$PWX_PROFILE" XAUTHORITY="$PWX_PROFILE/.Xauthority"
+export PWX_XPRA_VIEW_MODE="$XPRA_VIEW_MODE"
 export QT_ACCESSIBILITY=1 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 NO_AT_BRIDGE=0
 export GTK_MODULES="${GTK_MODULES:-gail:atk-bridge}"
 
@@ -48,7 +63,11 @@ session_tmp="${SESSION_ENV}.tmp.$$"
 chmod 0600 "$session_tmp"
 mv -f "$session_tmp" "$SESSION_ENV"
 
-exec xpra start-desktop "$DISPLAY" \
+# Seamless mode forwards application windows instead of the X11 root desktop.
+# The dedicated display, Xauthority, cgroup, and disabled start-new-commands
+# boundary ensure the viewer presents WeChat without exposing a desktop shell.
+# Set PERSONAL_WECHAT_XPRA_VIEW_MODE=desktop only as an explicit rollback.
+exec xpra "$XPRA_SUBCOMMAND" "$DISPLAY" \
   --daemon=no \
   --bind-tcp="127.0.0.1:${PWX_XPRA_PORT}" \
   --tcp-auth=none \

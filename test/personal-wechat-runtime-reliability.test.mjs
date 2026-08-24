@@ -81,6 +81,71 @@ test('listAccountsFresh is read-only by default and reconciles only when request
   assert.equal(uiProbes, 1)
 })
 
+test('account listing hides stale history by default without deleting it', async () => {
+  const accounts = [
+    { id: 'pwx_current', desktopInstanceId: 'desk_current', loginStatus: 'online' },
+    { id: 'pwx_pending', desktopInstanceId: 'desk_pending', loginStatus: 'login_required' },
+    { id: 'pwx_stale_online', desktopInstanceId: 'desk_stale_online', loginStatus: 'online' },
+    { id: 'pwx_stale_qr', desktopInstanceId: 'desk_stale_qr', loginStatus: 'login_required' },
+    { id: 'pwx_v2_stopped', desktopInstanceId: 'desk_v2', loginStatus: 'online' },
+  ]
+  const instances = {
+    desk_current: { instanceId: 'desk_current', status: 'running', wechatStatus: 'online' },
+    desk_pending: { instanceId: 'desk_pending', status: 'running', wechatStatus: 'login_required' },
+    desk_stale_online: { instanceId: 'desk_stale_online', status: 'stopped', wechatStatus: 'offline' },
+    desk_stale_qr: { instanceId: 'desk_stale_qr', status: 'stopped', wechatStatus: 'offline' },
+    desk_v2: { instanceId: 'desk_v2', status: 'stopped', wechatStatus: 'offline' },
+  }
+  const runtimeStates = {
+    pwx_v2_stopped: { runtimeState: 'stopped', wechatState: 'authenticated' },
+  }
+  const service = new PersonalWechatService({
+    store: {
+      listPersonalWechatAccounts: () => accounts,
+      getAgent: () => null,
+      getDefaultAgent: () => null,
+    },
+    instanceManager: {
+      mode: 'native',
+      getInstance: (instanceId) => instances[instanceId] || null,
+      getViewerInfo: () => null,
+    },
+    observer: { start() {}, stop() {} },
+    remoteView: {},
+    runtimeController: {
+      isEnabled: (accountId) => accountId === 'pwx_v2_stopped',
+      runtimeState: (accountId) => runtimeStates[accountId] || null,
+      getPublicRemoteView: () => null,
+    },
+    logger: quietLogger,
+  })
+  service.getWechatReadyCached = async () => false
+
+  const current = await service.listAccountsFresh({ light: true })
+  assert.deepEqual(current.map((account) => account.id), ['pwx_current', 'pwx_pending', 'pwx_v2_stopped'])
+
+  const status = service.getStatus()
+  assert.deepEqual(status, {
+    accounts: 3,
+    online: 1,
+    currentAccounts: 3,
+    historicalAccounts: 2,
+    totalAccounts: 5,
+    mode: 'native',
+  })
+
+  const history = await service.listAccountsFresh({ light: true, includeHistory: true })
+  assert.equal(history.length, 5)
+  assert.deepEqual(service.getStatus({ includeHistory: true }), {
+    accounts: 5,
+    online: 1,
+    currentAccounts: 3,
+    historicalAccounts: 2,
+    totalAccounts: 5,
+    mode: 'native',
+  })
+})
+
 test('pollLogin synchronizes an online desktop back to the account contract', async () => {
   const { service, getAccount, getObserverStarts } = serviceHarness({
     account: {

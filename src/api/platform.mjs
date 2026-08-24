@@ -13,6 +13,7 @@ export async function handlePlatformApi(runtime, request, response, url) {
     const accounts = store.listAccounts('wechat')
     const sessions = store.listSessions()
     const agents = store.listAgents()
+    const personalWechatStatus = runtime.personalWechat.getStatus()
     return sendJson(response, 200, {
       services: health.services,
       metrics: {
@@ -23,8 +24,9 @@ export async function handlePlatformApi(runtime, request, response, url) {
         identities: store.listIdentities().length,
         memories: store.listMemories().length,
         tools: store.listTools().length,
-        personalWechatAccounts: store.listPersonalWechatAccounts().length,
-        personalWechatOnline: store.listPersonalWechatAccounts().filter((item) => item.loginStatus === 'online').length,
+        personalWechatAccounts: personalWechatStatus.accounts,
+        personalWechatOnline: personalWechatStatus.online,
+        personalWechatHistoricalAccounts: personalWechatStatus.historicalAccounts,
         todayMessages: accounts.reduce((sum, item) => sum + Number(item.messageCount || 0), 0),
       },
       model: {

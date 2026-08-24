@@ -307,8 +307,17 @@ test('PersonalWeChat list API stays read-only and runtime API dispatch is explic
     listResponse,
     new URL('http://localhost/api/channels/personal-wechat'),
   )
-  assert.deepEqual(listCalls, [{ light: false }])
+  assert.deepEqual(listCalls, [{ light: false, includeHistory: false }])
   assert.equal('reconcile' in listCalls[0], false)
+
+  const historyResponse = apiResponse()
+  await handlePersonalWechatApi(
+    runtime,
+    { method: 'GET' },
+    historyResponse,
+    new URL('http://localhost/api/channels/personal-wechat?light=1&includeHistory=1'),
+  )
+  assert.deepEqual(listCalls[1], { light: true, includeHistory: true })
 
   const statusResponse = apiResponse()
   await handlePersonalWechatApi(

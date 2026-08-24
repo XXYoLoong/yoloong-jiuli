@@ -6,9 +6,10 @@ export async function handlePersonalWechatApi(runtime, request, response, url) {
 
   if (request.method === 'GET' && path === base) {
     const light = url.searchParams.get('light') === '1'
+    const includeHistory = url.searchParams.get('includeHistory') === '1'
     return sendJson(response, 200, {
-      status: runtime.personalWechat.getStatus(),
-      accounts: await runtime.personalWechat.listAccountsFresh({ light }),
+      status: runtime.personalWechat.getStatus({ includeHistory }),
+      accounts: await runtime.personalWechat.listAccountsFresh({ light, includeHistory }),
     })
   }
 

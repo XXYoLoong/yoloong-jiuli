@@ -26,18 +26,44 @@ export class PersonalWechatService {
     this.wechatLaunchCooldown = new Map()
   }
 
-  getStatus() {
-    const accounts = this.store.listPersonalWechatAccounts()
-    const online = accounts.filter((item) => item.loginStatus === 'online').length
+  getStatus({ includeHistory = false } = {}) {
+    const allAccounts = this.store.listPersonalWechatAccounts()
+    const currentAccounts = allAccounts.filter((item) => this.isCurrentAccount(item))
+    const accounts = includeHistory ? allAccounts : currentAccounts
+    const online = accounts.filter((item) => this.isAccountEffectivelyOnline(item)).length
     return {
       accounts: accounts.length,
       online,
+      currentAccounts: currentAccounts.length,
+      historicalAccounts: allAccounts.length - currentAccounts.length,
+      totalAccounts: allAccounts.length,
       mode: this.instanceManager.mode,
     }
   }
 
-  listAccounts() {
-    return this.store.listPersonalWechatAccounts().map((account) => this.toPublicAccount(account))
+  listAccounts({ includeHistory = false } = {}) {
+    return this.store.listPersonalWechatAccounts()
+      .filter((account) => includeHistory || this.isCurrentAccount(account))
+      .map((account) => this.toPublicAccount(account))
+  }
+
+  isCurrentAccount(account) {
+    if (!account) return false
+    if (this.runtimeController?.isEnabled?.(account.id)) return true
+    const instance = this.instanceManager.getInstance(account.desktopInstanceId)
+    if (!instance || instance.status !== 'running') return false
+    if (account.loginStatus === 'login_required') return true
+    return account.loginStatus === 'online' && instance.wechatStatus === 'online'
+  }
+
+  isAccountEffectivelyOnline(account) {
+    if (!account || account.loginStatus !== 'online') return false
+    if (this.runtimeController?.isEnabled?.(account.id)) {
+      const runtime = this.runtimeController.runtimeState?.(account.id)
+      return runtime?.runtimeState === 'running' && runtime?.wechatState === 'authenticated'
+    }
+    const instance = this.instanceManager.getInstance(account.desktopInstanceId)
+    return instance?.status === 'running' && instance?.wechatStatus === 'online'
   }
 
   assertRuntimeController() {
@@ -210,10 +236,11 @@ export class PersonalWechatService {
     return value
   }
 
-  async listAccountsFresh({ reconcile = false, light = false, forceReconcile = false } = {}) {
+  async listAccountsFresh({ reconcile = false, light = false, forceReconcile = false, includeHistory = false } = {}) {
     if (reconcile) await this.reconcileAccountsThrottled(forceReconcile)
     const accounts = []
     for (const account of this.store.listPersonalWechatAccounts()) {
+      if (!includeHistory && !this.isCurrentAccount(account)) continue
       const pub = this.toPublicAccount(account)
       pub.wechatReady = await this.getWechatReadyCached(account, { light: light || !reconcile })
       accounts.push(pub)
