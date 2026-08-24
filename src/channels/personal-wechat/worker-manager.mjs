@@ -83,6 +83,7 @@ export class PersonalWechatWorkerManager {
   async ensureWechatReadyForReply(account) {
     const service = this.runtime.personalWechat
     if (!service?.isWechatUiReadyForAccount) return true
+    if (await service.isV2RuntimeReadyForReply?.(account)) return true
     service.wechatReadyCache?.delete?.(account.id)
     const deadline = Date.now() + 45_000
     while (Date.now() < deadline) {

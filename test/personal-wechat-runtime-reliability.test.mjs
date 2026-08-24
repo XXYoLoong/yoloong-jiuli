@@ -314,3 +314,23 @@ test('worker releases a per-conversation queue after the last task', async () =>
   assert.deepEqual(order, ['start:m1', 'end:m1', 'start:m2', 'end:m2'])
   assert.equal(worker.queues.size, 0)
 })
+
+test('worker accepts authenticated V2 runtime readiness without AT-SPI semantics', async () => {
+  let semanticChecks = 0
+  const worker = new PersonalWechatWorkerManager({
+    runtime: {
+      personalWechat: {
+        isV2RuntimeReadyForReply: async () => true,
+        isWechatUiReadyForAccount: async () => {
+          semanticChecks += 1
+          return false
+        },
+      },
+    },
+    executor: {},
+    logger: quietLogger,
+  })
+
+  assert.equal(await worker.ensureWechatReadyForReply({ id: 'pwx_v2' }), true)
+  assert.equal(semanticChecks, 0)
+})

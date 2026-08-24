@@ -95,3 +95,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: The live UI contains a private `游龙: 你好` message and a `YoLoong` group message from `游龙` mentioning `@LI`. Both were durably appended as UI-verified events, but Core did not consume them.
 - Decision or adjustment: The V2 startup path ensured systemd Runtime ownership and returned without starting Core's durable observer, while the Core installer also reset the V2 allowlist on every release. Start the observer after each allowlisted V2 Runtime is ensured, and preserve an existing deployment allowlist.
 - Next step: Deploy the fix, explicitly allowlist the formal canary, restart Core, and verify both messages traverse Agent routing and serialized native send.
+
+### 2026-08-24 Round 16
+- Current action: Deployed the V2 observer attachment fix, preserved the live Desktop PID, and consumed the first UI-verified private event.
+- Key result: Core now records the real `游龙: 你好` event, but the reply worker waits on the AT-SPI-only semantic readiness probe even though SQL reports an authenticated/running V2 Runtime and the WeChat process is present on the bound display.
+- Decision or adjustment: For allowlisted V2 accounts, accept the conjunction of desired/running/authenticated observed state, a running Desktop instance, and an actual WeChat process on the bound display as the reply readiness gate. AT-SPI remains the preferred semantic source but no longer blocks sending after a separately verified observation.
+- Next step: Deploy the bounded readiness fix, requeue the two UI-verified events with new IDs, and capture the real private and group replies.

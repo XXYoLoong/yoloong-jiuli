@@ -351,6 +351,17 @@ export class PersonalWechatService {
     return this.isWechatUiReady(instance)
   }
 
+  async isV2RuntimeReadyForReply(account) {
+    if (!this.runtimeController?.enabled || !account) return false
+    const state = this.store.getPersonalWechatRuntimeState?.(account.id)
+    if (state?.desiredState !== 'running'
+      || state?.runtimeState !== 'running'
+      || state?.wechatState !== 'authenticated') return false
+    const instance = this.instanceManager.getInstance(account.desktopInstanceId)
+    if (!instance || instance.status !== 'running') return false
+    return this.isWechatOnDisplay(instance.displayId)
+  }
+
   async isWechatOnDisplay(displayId) {
     if (!displayId) return false
     const { execFile } = await import('node:child_process')
