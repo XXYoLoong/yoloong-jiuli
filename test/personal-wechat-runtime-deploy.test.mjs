@@ -108,3 +108,13 @@ test('resolver, profile lock, helper, and sudoers enforce the command boundary',
   assert.match(sudoers, /^miaomiao ALL=\(root\) NOPASSWD: \/usr\/local\/sbin\/jiuli-pwx-runtime-ctl$/m)
   assert.doesNotMatch(sudoers, /NOPASSWD:\s*ALL/)
 })
+
+test('native sender verifies visible conversation selection before typing', async () => {
+  const sender = await readFile(join(root, 'scripts', 'wechat-send.sh'), 'utf8')
+  const selector = await readFile(join(root, 'scripts', 'wechat-atspi', 'click_visible_chat.py'), 'utf8')
+  assert.match(sender, /click_visible_chat\.py/)
+  assert.match(sender, /VISUAL_SELECTED=1/)
+  assert.match(selector, /selected title mismatch/)
+  assert.match(selector, /tesseract/)
+  assert.match(selector, /xdotool.*click/)
+})

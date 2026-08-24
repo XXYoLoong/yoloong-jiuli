@@ -81,13 +81,21 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ATSPI_SEND="${SCRIPT_DIR}/wechat-atspi/send_message.py"
+VISIBLE_CHAT_SELECT="${SCRIPT_DIR}/wechat-atspi/click_visible_chat.py"
 
 SEND_NAME="$TO_NAME"
 if [ -z "$SEND_NAME" ] || [ "$SEND_NAME" = "未知联系人" ]; then
   SEND_NAME="$TARGET"
 fi
 
-if [ -f "$ATSPI_SEND" ] && [ -n "$SEND_NAME" ]; then
+VISUAL_SELECTED=0
+if [ -f "$VISIBLE_CHAT_SELECT" ] && [ -n "$SEND_NAME" ]; then
+  if python3 "$VISIBLE_CHAT_SELECT" --display "$DISPLAY_ID" --to-name "$SEND_NAME"; then
+    VISUAL_SELECTED=1
+  fi
+fi
+
+if [ "$VISUAL_SELECTED" -eq 0 ] && [ -f "$ATSPI_SEND" ] && [ -n "$SEND_NAME" ]; then
   if python3 "$ATSPI_SEND" \
     --display "$DISPLAY_ID" \
     --profile "$PROFILE" \
@@ -152,6 +160,9 @@ click_input_box() {
 
 SEARCH_TEXT="$SEND_NAME"
 needs_search=1
+if [ "$VISUAL_SELECTED" -eq 1 ]; then
+  needs_search=0
+fi
 case "$SEND_NAME" in
   ocr_peer|ocr_inbox|unknown|"") needs_search=0 ;;
 esac

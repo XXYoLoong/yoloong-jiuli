@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Select a visible WeChat conversation by OCR and verify the chat title."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import os
+import subprocess
+import tempfile
+import time
+
+
+def run(args: list[str], *, capture: bool = False) -> str:
+    result = subprocess.run(
+        args,
+        check=True,
+        env=os.environ,
+        text=True,
+        stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=20,
+    )
+    return result.stdout if capture else ""
+
+
+def main_window() -> tuple[str, int, int, int, int]:
+    ids = run(["xdotool", "search", "--onlyvisible", "--class", "wechat"], capture=True).split()
+    candidates: list[tuple[int, str, int, int, int, int]] = []
+    for wid in ids:
+        try:
+            output = run(["xdotool", "getwindowgeometry", "--shell", wid], capture=True)
+            values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+            x, y = int(values["X"]), int(values["Y"])
+            width, height = int(values["WIDTH"]), int(values["HEIGHT"])
+            if width >= 600 and height >= 500:
+                candidates.append((width * height, wid, x, y, width, height))
+        except (KeyError, ValueError, subprocess.SubprocessError):
+            continue
+    if not candidates:
+        raise RuntimeError("visible WeChat main window not found")
+    _, wid, x, y, width, height = max(candidates)
+    return wid, x, y, width, height
+
+
+def normalized(value: str) -> str:
+    return "".join(value.split()).casefold()
+
+
+def find_target(tsv: str, target: str) -> tuple[int, int]:
+    lines: dict[tuple[str, str, str], list[dict[str, str]]] = {}
+    for row in csv.DictReader(tsv.splitlines(), delimiter="\t"):
+        text = normalized(row.get("text", ""))
+        try:
+            confidence = float(row.get("conf", "-1"))
+        except ValueError:
+            confidence = -1
+        if not text or confidence < 10:
+            continue
+        key = (row.get("block_num", ""), row.get("par_num", ""), row.get("line_num", ""))
+        row["normalized"] = text
+        lines.setdefault(key, []).append(row)
+
+    wanted = normalized(target)
+    for words in lines.values():
+        words.sort(key=lambda row: int(row["left"]))
+        joined = "".join(row["normalized"] for row in words)
+        start = joined.find(wanted)
+        if start < 0:
+            continue
+        end = start + len(wanted)
+        cursor = 0
+        matched = []
+        for row in words:
+            token_end = cursor + len(row["normalized"])
+            if cursor < end and token_end > start:
+                matched.append(row)
+            cursor = token_end
+        if not matched:
+            continue
+        left = min(int(row["left"]) for row in matched)
+        top = min(int(row["top"]) for row in matched)
+        right = max(int(row["left"]) + int(row["width"]) for row in matched)
+        bottom = max(int(row["top"]) + int(row["height"]) for row in matched)
+        return (left + right) // 2, (top + bottom) // 2
+    raise RuntimeError(f"conversation not visible: {target}")
+
+
+def ocr(path: str, psm: str) -> str:
+    return run(
+        ["tesseract", path, "stdout", "-l", "chi_sim+eng", "--psm", psm, "tsv"],
+        capture=True,
+    )
+
+
+def select_visible_chat(target: str) -> None:
+    wid, win_x, win_y, width, height = main_window()
+    crop_x, crop_y = win_x + 64, win_y + 50
+    crop_width = min(240, max(180, width // 3))
+    crop_height = min(430, height - 70)
+
+    with tempfile.TemporaryDirectory(prefix="jiuli-wechat-ocr-") as temp_dir:
+        root = os.path.join(temp_dir, "root.png")
+        chat_list = os.path.join(temp_dir, "chat-list.png")
+        title = os.path.join(temp_dir, "title.png")
+        run(["import", "-window", "root", root])
+        run([
+            "convert", root,
+            "-crop", f"{crop_width}x{crop_height}+{crop_x}+{crop_y}", "+repage",
+            "-resize", "300%", "-colorspace", "Gray", "-contrast-stretch", "1%x1%",
+            chat_list,
+        ])
+        scaled_x, scaled_y = find_target(ocr(chat_list, "6"), target)
+        click_x = crop_x + round(scaled_x / 3)
+        click_y = crop_y + round(scaled_y / 3)
+        run(["xdotool", "windowfocus", wid])
+        run(["xdotool", "mousemove", "--sync", str(click_x), str(click_y)])
+        run(["xdotool", "click", "1"])
+        time.sleep(0.8)
+
+        run(["import", "-window", "root", root])
+        title_x = win_x + min(282, width // 3)
+        title_width = max(200, width - (title_x - win_x))
+        run([
+            "convert", root,
+            "-crop", f"{title_width}x82+{title_x}+{win_y}", "+repage",
+            "-resize", "300%", "-colorspace", "Gray", "-contrast-stretch", "1%x1%",
+            title,
+        ])
+        title_text = normalized(run(
+            ["tesseract", title, "stdout", "-l", "chi_sim+eng", "--psm", "7"],
+            capture=True,
+        ))
+        if normalized(target) not in title_text:
+            raise RuntimeError(f"selected title mismatch: wanted={target} actual={title_text}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--display", default=os.environ.get("DISPLAY", ":90"))
+    parser.add_argument("--to-name", required=True)
+    args = parser.parse_args()
+    os.environ["DISPLAY"] = args.display
+    select_visible_chat(args.to_name.strip())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
