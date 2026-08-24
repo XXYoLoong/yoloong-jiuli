@@ -240,6 +240,9 @@ test('V2 account list builds Xpra remoteView from persisted state without probin
   })
 
   const listed = await service.listAccountsFresh({ light: true })
+  assert.equal(listed[0].runtime.runtimeState, 'unknown')
+  assert.equal(listed[0].runtime.wechatState, 'authenticated')
+  assert.equal(listed[0].runtime.enabled, true)
   assert.deepEqual(listed[0].remoteView, {
     transport: 'xpra',
     url: '/api/channels/personal-wechat/accounts/pwx_1/remote-view/session/?token=token-1',

@@ -54,7 +54,7 @@ exec xpra start-desktop "$DISPLAY" \
   --tcp-auth=none \
   --html=on \
   --socket-dir="$RUNTIME_DIR/xpra" \
-  --resize-display=1280x800 \
+  --resize-display=no \
   --start-child="$WECHAT_INNER" \
   --exit-with-children=no \
   --exit-with-client=no \

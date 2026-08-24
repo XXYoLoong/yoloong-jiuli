@@ -1,5 +1,5 @@
 (function (global) {
-  const { escapeHtml, formatTime, statusBadge } = global.MiaoMiaoUtils;
+  const { escapeHtml, formatTime } = global.MiaoMiaoUtils;
   const { initHomeVisuals, destroyHomeVisuals } = global.MiaoMiaoVisuals;
 
 const HOME_PAGE_META = {
@@ -189,6 +189,8 @@ function collectAgentForm(agent) {
   let pwxSelectedAccountId = global.localStorage?.getItem(PWX_SELECTED_ACCOUNT_KEY) || ''
   let pwxPollTimer = null
   let pwxRefreshButtonBound = false
+  let pwxLastUpdatedAt = 0
+  let pwxPollError = ''
   let pwxViewerContext = { account: null, mode: 'AGENT', fetchJson: null, showToast: null, refreshPage: null, channelMode: 'native' }
   let pwxRemoteView = null
 
@@ -340,7 +342,6 @@ function collectAgentForm(agent) {
           <p class="pwx-vnc-overlay-msg">远程画面已断开，点击下方恢复</p>
           <button type="button" class="btn btn-primary" id="pwx-reconnect-inline">恢复远程画面</button>
         </div>
-        <button type="button" class="pwx-vnc-reconnect-fab" title="恢复远程画面" aria-label="恢复远程画面">恢复</button>
       </div>`
     }
 
@@ -473,6 +474,48 @@ function collectAgentForm(agent) {
     return ({ AGENT: 'Agent 自动回复', MANUAL: '人工接管', VIEW: '仅查看' })[m] || m
   }
 
+  function pwxStatePresentation(kind, value) {
+    const state = String(value || 'unknown').toLowerCase()
+    const catalog = {
+      runtime: {
+        running: ['运行中', 'ok'], starting: ['启动中', 'warn'], restarting: ['重启中', 'warn'],
+        stopped: ['已停止', 'neutral'], failed: ['异常', 'bad'], unknown: ['未确认', 'neutral'],
+      },
+      wechat: {
+        authenticated: ['已登录', 'ok'], online: ['已登录', 'ok'], login_required: ['等待登录', 'warn'],
+        starting: ['启动中', 'warn'], offline: ['未登录', 'neutral'], failed: ['异常', 'bad'], unknown: ['未确认', 'neutral'],
+      },
+      bridge: {
+        healthy: ['消息桥正常', 'ok'], running: ['消息桥正常', 'ok'], starting: ['同步中', 'warn'],
+        reconciling: ['同步中', 'warn'], stale: ['心跳延迟', 'warn'], failed: ['消息桥异常', 'bad'],
+        unhealthy: ['消息桥异常', 'bad'], stopped: ['未运行', 'neutral'], unknown: ['未确认', 'neutral'],
+      },
+      view: {
+        connected: ['画面已连接', 'ok'], connecting: ['连接中', 'warn'], reconnecting: ['恢复中', 'warn'],
+        error: ['画面异常', 'bad'], detached: ['画面未打开', 'neutral'], unknown: ['画面未打开', 'neutral'],
+      },
+    }
+    return catalog[kind]?.[state] || [state === 'unknown' ? '未确认' : state, 'neutral']
+  }
+
+  function renderPwxStatusRail(statusEl, account, remoteViewState) {
+    if (!statusEl) return
+    const runtime = account?.runtime || {}
+    const hasV2Runtime = runtime.enabled !== false && runtime.runtimeState && runtime.runtimeState !== 'unknown'
+    const viewState = remoteViewState || statusEl.dataset.remoteViewState || runtime.remoteViewState || 'detached'
+    statusEl.dataset.remoteViewState = viewState
+    const states = [
+      ['runtime', 'Runtime', hasV2Runtime ? runtime.runtimeState : (account?.desktopStatus || runtime.runtimeState || 'unknown')],
+      ['wechat', 'WeChat', hasV2Runtime ? runtime.wechatState : (account?.wechatStatus || account?.loginStatus || runtime.wechatState || 'unknown')],
+      ['bridge', 'Bridge', runtime.bridgeState || account?.bridgeStatus || 'unknown'],
+      ['view', 'Remote view', viewState],
+    ]
+    statusEl.innerHTML = states.map(([kind, label, value]) => {
+      const [text, tone] = pwxStatePresentation(kind, value)
+      return `<dl class="pwx-state" data-pwx-state="${kind}" data-tone="${tone}"><dt>${label}</dt><dd>${escapeHtml(text)}</dd></dl>`
+    }).join('')
+  }
+
   function updatePwxModeBar(side, mode) {
     const normalized = String(mode || 'AGENT').toUpperCase()
     side.querySelectorAll('[data-pwx-mode]').forEach((btn) => {
@@ -490,37 +533,14 @@ function collectAgentForm(agent) {
       ? runtimeWechatState === 'authenticated'
       : account?.loginStatus === 'online'
     if (!statusEl || !account || !authenticated) return
-    const normalized = String(mode || account.mode || 'AGENT').toUpperCase()
-    statusEl.innerHTML = `<div class="pwx-status-line">${statusBadge('online')} <strong>${escapeHtml(account.displayName)}</strong> · Agent ${escapeHtml(account.agentName || '默认')} · <span class="pwx-mode-tag mode-${normalized.toLowerCase()}">${escapeHtml(pwxModeLabel(normalized))}</span></div>`
+    void mode
+    renderPwxStatusRail(statusEl, account)
   }
 
   function updatePwxManualPanel(side, mode) {
     const normalized = String(mode || 'AGENT').toUpperCase()
     const existing = side.querySelector('#pwx-manual-panel')
-    if (normalized === 'MANUAL') {
-      if (existing) {
-        existing.hidden = false
-        return
-      }
-      const stack = side.querySelector('.pwx-side-stack')
-      if (!stack) return
-      const panel = document.createElement('details')
-      panel.id = 'pwx-manual-panel'
-      panel.className = 'pwx-advanced'
-      panel.innerHTML = `
-        <summary>人工发消息</summary>
-        <div class="stack pwx-advanced-body">
-          <input id="pwx-send-conv" class="input" placeholder="会话 ID" />
-          <input id="pwx-send-user" class="input" placeholder="对方 ID" />
-          <textarea id="pwx-send-text" class="textarea" rows="3" placeholder="消息内容"></textarea>
-          <button type="button" class="btn btn-primary" id="pwx-send-btn">发送</button>
-        </div>`
-      const logoutBtn = stack.querySelector('#pwx-logout')
-      if (logoutBtn) stack.insertBefore(panel, logoutBtn)
-      else stack.appendChild(panel)
-    } else if (existing) {
-      existing.hidden = true
-    }
+    if (existing) existing.hidden = normalized !== 'MANUAL'
   }
 
   async function setPwxAccountMode(side, viewer, statusEl, accountId, nextMode) {
@@ -542,6 +562,13 @@ function collectAgentForm(agent) {
   }
 
   function updatePwxSideLight(side, { events, outbound, pipelineHint, mode, account, statusEl }) {
+    const syncState = side.querySelector('.pwx-sync-state')
+    if (syncState) {
+      syncState.dataset.stale = pwxPollError ? 'true' : 'false'
+      syncState.textContent = pwxPollError
+        ? `状态更新失败 · ${pwxPollError}`
+        : `刚刚更新 · ${new Date(pwxLastUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+    }
     const hint = side.querySelector('.pwx-pipeline-hint')
     if (hint) hint.textContent = pipelineHint
     if (mode) {
@@ -551,26 +578,70 @@ function collectAgentForm(agent) {
       pwxViewerContext.mode = mode
       if (account) pwxViewerContext.account = { ...pwxViewerContext.account, ...account, mode }
     }
-    const outboundSummary = side.querySelector('.pwx-advanced .pwx-outbound')?.closest('details')?.querySelector('summary small')
+    const outboundSummary = side.querySelector('.pwx-outbound-count')
     if (outboundSummary) outboundSummary.textContent = `${outbound.length} 条`
     const outboundList = side.querySelector('.pwx-outbound')
     if (outboundList) {
       outboundList.innerHTML = outbound.length === 0
-        ? '<p class="empty">暂无出站</p>'
-        : outbound.slice(-8).reverse().map((o) => `
-          <div class="list-item"><div><strong>${escapeHtml(o.toUserId || '—')}</strong><small>${escapeHtml(o.text || '')}</small></div></div>
-        `).join('')
+        ? '<div class="pwx-empty-state">暂无出站记录</div>'
+        : renderPwxOutbound(outbound)
     }
     const eventsList = side.querySelector('.pwx-events')
     if (eventsList) {
       eventsList.innerHTML = events.length === 0
-        ? '<p class="empty">暂无消息</p>'
-        : events.slice(0, 8).map((e) => `
-          <button type="button" class="list-item clickable pwx-event" data-conv="${escapeHtml(e.conversationId || '')}" data-user="${escapeHtml(e.senderId || '')}" data-text="${escapeHtml(e.text || '')}">
-            <div><strong>${escapeHtml(e.senderName || e.senderId || '—')}</strong><small>${escapeHtml(e.text || '')}</small></div>
-          </button>
-        `).join('')
+        ? '<div class="pwx-empty-state">消息桥尚未捕获新消息</div>'
+        : renderPwxEvents(events)
     }
+  }
+
+  function shortPwxId(value) {
+    const text = String(value || '')
+    if (text.length <= 15) return text || '—'
+    return `${text.slice(0, 8)}…${text.slice(-5)}`
+  }
+
+  function renderPwxEvents(events) {
+    return events.slice(0, 12).map((event) => {
+      const type = event.conversationType === 'group' ? '群聊' : '私聊'
+      const mention = event.conversationType === 'group' ? (event.mentioned ? '已 @' : '未 @') : '直接消息'
+      const route = event.routeStatus || event.routing?.status || event.metadata?.routeStatus || '待路由'
+      return `<button type="button" class="list-item clickable pwx-event" data-conv="${escapeHtml(event.conversationId || '')}" data-user="${escapeHtml(event.senderId || '')}" data-text="${escapeHtml(event.text || '')}">
+        <div>
+          <span class="pwx-log-kicker">${escapeHtml(type)} · ${escapeHtml(mention)} · ${escapeHtml(route)}</span>
+          <strong>${escapeHtml(event.senderName || event.senderId || '未知发送人')}</strong>
+          <small>${escapeHtml(event.text || '（无文本内容）')}</small>
+          <code>${escapeHtml(shortPwxId(event.conversationId))} / ${escapeHtml(shortPwxId(event.senderId))}</code>
+        </div>
+      </button>`
+    }).join('')
+  }
+
+  function renderPwxOutbound(outbound) {
+    return outbound.slice(-12).reverse().map((item) => {
+      const failed = Boolean(item.error || item.failedAt || item.status === 'failed')
+      const ack = item.ackStatus || item.deliveryStatus || item.status || (item.sentAt ? '执行完成 · 未回执' : '等待执行')
+      return `<div class="list-item pwx-outbound-item" data-failed="${failed ? 'true' : 'false'}">
+        <div>
+          <span class="pwx-log-kicker">${escapeHtml(item.conversationType === 'group' ? '群聊发送' : '私聊发送')} · ${escapeHtml(ack)}</span>
+          <strong>${escapeHtml(item.toUserName || item.toUserId || '未知接收方')}</strong>
+          <small>${escapeHtml(item.error || item.text || '（无文本内容）')}</small>
+          <code>${escapeHtml(shortPwxId(item.conversationId))} / ${escapeHtml(shortPwxId(item.toUserId))}</code>
+        </div>
+      </div>`
+    }).join('')
+  }
+
+  function activatePwxPanel(side, name) {
+    const target = name || 'account'
+    side.dataset.pwxPanel = target
+    side.querySelectorAll('[data-pwx-panel-target]').forEach((button) => {
+      const active = button.dataset.pwxPanelTarget === target
+      button.classList.toggle('active', active)
+      button.setAttribute('aria-selected', active ? 'true' : 'false')
+    })
+    side.querySelectorAll('[data-pwx-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.pwxPanel !== target
+    })
   }
 
   function stopPwxPoll() {
@@ -597,6 +668,13 @@ function collectAgentForm(agent) {
     if (side.dataset.pwxDelegation === '1') return
     side.dataset.pwxDelegation = '1'
     side.addEventListener('click', async (event) => {
+      const panelButton = event.target.closest('[data-pwx-panel-target]')
+      if (panelButton) {
+        event.preventDefault()
+        activatePwxPanel(side, panelButton.dataset.pwxPanelTarget)
+        return
+      }
+
       const modeBtn = event.target.closest('[data-pwx-mode]')
       if (modeBtn) {
         event.preventDefault()
@@ -643,7 +721,7 @@ function collectAgentForm(agent) {
   }
 
   function setPwxLoginLoading({ statusEl, viewer, side, showToast }) {
-  statusEl.innerHTML = `<div class="pwx-status-line">${statusBadge('login_required')} <strong>正在启动</strong> · 远程桌面与微信加载中，大约需要 10–30 秒</div>`
+  renderPwxStatusRail(statusEl, { runtime: { runtimeState: 'starting', wechatState: 'starting', bridgeState: 'starting' } }, 'connecting')
   const placeholder = `<div class="pwx-frame placeholder">
     <p>正在启动远程桌面与微信…</p>
     <small>请勿重复点击，启动完成后会自动显示扫码界面</small>
@@ -665,7 +743,10 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
   if (!pwxRemoteView) {
     pwxRemoteView = createRemoteWechatView({
       root: viewer,
-      onStateChange: (state) => { viewer.dataset.remoteViewState = state },
+      onStateChange: (state) => {
+        viewer.dataset.remoteViewState = state
+        renderPwxStatusRail(statusEl, pwxViewerContext.account, state)
+      },
     })
   }
   const refreshPage = (options = {}) => renderPersonalWechatPage({
@@ -700,19 +781,45 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
       agents = agentsPayload.agents || []
     }
   } catch (error) {
-    if (!light) statusEl.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`
+    pwxPollError = error.message || '状态接口不可用'
+    if (!light) {
+      renderPwxStatusRail(statusEl, { runtime: { runtimeState: 'failed', wechatState: 'unknown', bridgeState: 'unknown' } }, 'error')
+      side.innerHTML = `<div class="pwx-empty-state" role="alert">${escapeHtml(error.message || 'PersonalWeChat 数据加载失败')}</div>`
+    } else {
+      const syncState = side.querySelector('.pwx-sync-state')
+      if (syncState) {
+        syncState.dataset.stale = 'true'
+        syncState.textContent = `状态已过期 · ${pwxPollError}`
+      }
+    }
     return
   }
 
   const accounts = payload.accounts || []
+  if (accounts.length) {
+    const hydrateTargets = light
+      ? accounts.filter((item) => item.id === pwxSelectedAccountId || (!pwxSelectedAccountId && item === accounts[0]))
+      : accounts
+    await Promise.all(hydrateTargets.map(async (item) => {
+      try {
+        const runtimePayload = await fetchJson(`/api/channels/personal-wechat/accounts/${item.id}/runtime`)
+        if (runtimePayload?.runtime) item.runtime = { ...(item.runtime || {}), ...runtimePayload.runtime }
+      } catch (error) {
+        item.runtimeFetchError = error.message || 'runtime unavailable'
+      }
+    }))
+  }
+  pwxLastUpdatedAt = Date.now()
+  pwxPollError = ''
   const account = selectPwxAccount(accounts)
   const channelMode = payload.status?.mode || 'native'
-  const runtimeState = account?.runtime?.runtimeState || account?.desktopStatus
-  const wechatState = account?.runtime?.wechatState || account?.wechatStatus || account?.loginStatus
-  const isOnline = account?.runtime?.wechatState
+  const hasV2Runtime = account?.runtime?.enabled !== false && account?.runtime?.runtimeState && account.runtime.runtimeState !== 'unknown'
+  const runtimeState = hasV2Runtime ? account.runtime.runtimeState : (account?.desktopStatus || account?.runtime?.runtimeState)
+  const wechatState = hasV2Runtime ? account.runtime.wechatState : (account?.wechatStatus || account?.loginStatus || account?.runtime?.wechatState)
+  const isOnline = hasV2Runtime && account?.runtime?.wechatState
     ? wechatState === 'authenticated'
     : account?.loginStatus === 'online'
-  const loginRequired = account?.runtime?.wechatState
+  const loginRequired = hasV2Runtime && account?.runtime?.wechatState
     ? wechatState === 'login_required'
     : account?.loginStatus === 'login_required'
   const desktopRunning = runtimeState === 'running'
@@ -723,15 +830,8 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
   const groupPolicy = account?.replyRules?.groupReply || 'mention_only'
   const uiLock = account?.runtime?.uiLock ?? account?.uiLock ?? null
 
-  if (isOnline) {
-    updatePwxStatusMode(statusEl, account, mode)
-  } else if (isPending) {
-    statusEl.innerHTML = `<div class="pwx-status-line">${statusBadge('login_required')} <strong>等待扫码</strong> · 在左侧远程桌面中用微信扫码登录</div>`
-  } else if (isStarting) {
-    statusEl.innerHTML = `<div class="pwx-status-line">${statusBadge('login_required')} <strong>正在启动微信</strong> · 远程桌面加载中，请稍候…</div>`
-  } else {
-    statusEl.innerHTML = '<p class="empty">尚未连接个人微信，点击下方「登录微信」开始</p>'
-  }
+  pwxViewerContext = { account, mode, fetchJson, showToast, refreshPage, channelMode }
+  renderPwxStatusRail(statusEl, account, viewer.dataset.remoteViewState || 'detached')
 
   const remoteDescriptor = normalizeRemoteWechatView(account)
   const keepAttached = account?.id && pwxRemoteView.isAttached(account.id)
@@ -745,7 +845,6 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
     </div>`)
   }
 
-  pwxViewerContext = { account, mode, fetchJson, showToast, refreshPage, channelMode }
   ensurePwxSideDelegation(side, viewer, statusEl)
 
   let events = []
@@ -779,102 +878,158 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
   const modeBtn = (label, value) => `
     <button type="button" class="btn btn-sm ${mode === value ? 'btn-primary is-active' : 'btn-secondary'}" data-pwx-mode="${value}" aria-pressed="${mode === value ? 'true' : 'false'}">${label}</button>
   `
-  const accountPickerHtml = accounts.length ? `
-    <label class="field pwx-account-picker"><span>个人微信账号</span>
-      <select id="pwx-account" class="select">
-        ${accounts.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === account?.id ? 'selected' : ''}>${escapeHtml(item.displayName || item.id)} · ${escapeHtml(item.loginStatus || 'unknown')}</option>`).join('')}
-      </select>
-    </label>
-  ` : ''
 
-  let controlsHtml = ''
-  if (!account || (loginRequired && !desktopRunning)) {
-    controlsHtml = `
-      <p class="panel-meta">在 Linux 服务器虚拟桌面中运行微信，扫码登录个人号。</p>
+  const accountWechatState = (item) => item.runtime?.enabled !== false && item.runtime?.wechatState !== 'unknown'
+    ? item.runtime?.wechatState
+    : (item.wechatStatus || item.loginStatus || 'unknown')
+  const accountRuntimeState = (item) => item.runtime?.enabled !== false && item.runtime?.runtimeState !== 'unknown'
+    ? item.runtime?.runtimeState
+    : (item.desktopStatus || item.runtime?.runtimeState || 'unknown')
+  const accountGroups = [
+    ['在线账号', accounts.filter((item) => ['authenticated', 'online'].includes(accountWechatState(item)))],
+    ['等待登录', accounts.filter((item) => accountWechatState(item) === 'login_required')],
+    ['其他账号', accounts.filter((item) => !['authenticated', 'online', 'login_required'].includes(accountWechatState(item)))],
+  ].filter(([, items]) => items.length)
+  const accountOptions = accountGroups.map(([label, items]) => `<optgroup label="${label} · ${items.length}">${items.map((item) => {
+    const itemRuntime = accountRuntimeState(item)
+    const itemWechat = accountWechatState(item)
+    return `<option value="${escapeHtml(item.id)}" ${item.id === account?.id ? 'selected' : ''}>${escapeHtml(item.displayName || '未命名账号')} · ${escapeHtml(shortPwxId(item.id))} · ${escapeHtml(itemRuntime)}/${escapeHtml(itemWechat)}</option>`
+  }).join('')}</optgroup>`).join('')
+  const accountPickerHtml = accounts.length ? `
+    <div class="pwx-account-head">
+      <label class="field pwx-account-picker"><span>个人微信账号 · ${accounts.length}</span>
+        ${accounts.length > 8 ? `<input id="pwx-account-filter" class="input" type="search" placeholder="按名称或 ID 筛选 ${accounts.length} 个账号" autocomplete="off" />` : ''}
+        <select id="pwx-account" class="select">${accountOptions}</select>
+      </label>
+      <div class="pwx-sync-state" data-stale="false">刚刚更新 · ${new Date(pwxLastUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>
+    </div>
+  ` : `<div class="pwx-account-head"><span class="pwx-section-label">个人微信账号</span><p class="pwx-panel-copy">当前没有账号</p></div>`
+
+  const quickControlsHtml = isOnline ? `
+    <div class="pwx-quick-controls">
+      <div>
+        <span class="pwx-section-label">Channel mode</span>
+        <div class="pwx-mode-bar pwx-segmented" role="group" aria-label="微信 Channel 模式">
+          ${modeBtn('Agent', 'AGENT')}${modeBtn('人工', 'MANUAL')}${modeBtn('查看', 'VIEW')}
+        </div>
+      </div>
+      <label class="field"><span>绑定 Agent</span>
+        <select id="pwx-agent" class="select">
+          ${agents.map((agentItem) => `<option value="${escapeHtml(agentItem.agentId)}" ${agentItem.agentId === account.agentId ? 'selected' : ''}>${escapeHtml(agentItem.name)}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span>群聊回复</span>
+        <select id="pwx-group-policy" class="select">
+          <option value="mention_only" ${groupPolicy === 'mention_only' ? 'selected' : ''}>仅被 @ 时回复</option>
+          <option value="all" ${groupPolicy === 'all' ? 'selected' : ''}>回复全部群消息</option>
+          <option value="disabled" ${groupPolicy === 'disabled' ? 'selected' : ''}>不回复群聊</option>
+        </select>
+      </label>
+    </div>` : ''
+
+  let accountPanelHtml = ''
+  if (!account) {
+    accountPanelHtml = `
+      <h3 class="pwx-panel-title">登录个人微信</h3>
+      <p class="pwx-panel-copy">微信运行在独立 Linux 桌面中。扫码后，浏览器可以随时关闭。</p>
       <button type="button" class="btn btn-primary btn-block" id="pwx-login">登录微信</button>
     `
+  } else if (loginRequired && !desktopRunning) {
+    accountPanelHtml = `
+      <h3 class="pwx-panel-title">${escapeHtml(account.displayName || '待登录账号')}</h3>
+      <p class="pwx-panel-copy">此账号的 Runtime 已停止。请在 Runtime 页签启动，再从远程窗口完成扫码。</p>
+      <dl class="pwx-runtime-list"><div><dt>账号 ID</dt><dd>${escapeHtml(shortPwxId(account.id))}</dd></div></dl>
+    `
   } else if (isStarting) {
-    controlsHtml = `
-      <p class="panel-meta">正在启动 Linux 虚拟桌面与微信客户端…</p>
+    accountPanelHtml = `
+      <h3 class="pwx-panel-title">正在准备登录</h3>
+      <p class="pwx-panel-copy">Linux 桌面与微信客户端正在启动，画面就绪后会显示二维码。</p>
       <button type="button" class="btn btn-secondary btn-block" id="pwx-cancel-login">取消</button>
     `
   } else if (isPending) {
-    controlsHtml = `
-      <p class="panel-meta">① 等待远程桌面加载 → ② 微信扫码 → ③ 手机确认 → ④ 点下方按钮</p>
+    accountPanelHtml = `
+      <h3 class="pwx-panel-title">等待手机确认</h3>
+      <p class="pwx-panel-copy">在远程窗口扫码并在手机确认，然后完成登录确认。</p>
       <button type="button" class="btn btn-primary btn-block" id="pwx-ack-login">我已在手机上确认登录</button>
       <button type="button" class="btn btn-secondary btn-block" id="pwx-cancel-login">取消</button>
     `
   } else if (isOnline) {
-    const desktopStopped = !desktopRunning
-    const pipelineHint = desktopStopped
-      ? '远程桌面已停止，消息检测与自动回复不可用'
-      : `消息链路：检测 ${events.length} 条 · 出站 ${outbound.length} 条${events.length > 0 && outbound.length === 0 && mode === 'AGENT' ? ' · Agent 已生成回复但可能未成功发送，请确认当前聊天窗口已打开' : ''}`
-    controlsHtml = `
-      ${desktopStopped ? `
-      <p class="panel-meta pwx-desktop-stopped">远程桌面已停止，消息检测与自动回复不可用。点击下方恢复。</p>
-      <button type="button" class="btn btn-primary btn-block" id="pwx-start-desktop">恢复远程桌面</button>
-      ` : `<p class="panel-meta pwx-pipeline-hint">${escapeHtml(pipelineHint)}</p>
-      <button type="button" class="btn btn-secondary btn-block" id="pwx-reconnect-viewer">恢复远程画面</button>`}
-      <details class="pwx-advanced">
-        <summary>运行设置</summary>
-        <div class="stack pwx-advanced-body">
-          <p class="panel-meta pwx-mode-hint">Agent：自动回复，左侧画面仅观看 · 人工：可操作远程桌面 · 查看：仅观看不回复</p>
-          <div class="pwx-mode-bar">
-            ${modeBtn('Agent', 'AGENT')}
-            ${modeBtn('人工', 'MANUAL')}
-            ${modeBtn('查看', 'VIEW')}
-          </div>
-          <label class="field"><span>绑定 Agent</span>
-            <select id="pwx-agent" class="select">
-              ${agents.map((a) => `<option value="${escapeHtml(a.agentId)}" ${a.agentId === account.agentId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
-            </select>
-          </label>
-          <label class="field"><span>群聊回复策略</span>
-            <select id="pwx-group-policy" class="select">
-              <option value="mention_only" ${groupPolicy === 'mention_only' ? 'selected' : ''}>仅 @ 时回复</option>
-              <option value="all" ${groupPolicy === 'all' ? 'selected' : ''}>全部群消息</option>
-              <option value="disabled" ${groupPolicy === 'disabled' ? 'selected' : ''}>不回复群聊</option>
-            </select>
-          </label>
-        </div>
-      </details>
-      ${mode === 'MANUAL' ? `
-      <details class="pwx-advanced" id="pwx-manual-panel">
-        <summary>人工发消息</summary>
-        <div class="stack pwx-advanced-body">
-          <input id="pwx-send-conv" class="input" placeholder="会话 ID" />
-          <input id="pwx-send-user" class="input" placeholder="对方 ID" />
-          <textarea id="pwx-send-text" class="textarea" rows="3" placeholder="消息内容"></textarea>
-          <button type="button" class="btn btn-primary" id="pwx-send-btn">发送</button>
-        </div>
-      </details>
-      ` : ''}
-      <button type="button" class="btn btn-danger btn-block" id="pwx-logout">退出登录</button>
+    accountPanelHtml = `
+      <h3 class="pwx-panel-title">${escapeHtml(account.displayName || '个人微信')}</h3>
+      <p class="pwx-panel-copy">账号 ${escapeHtml(shortPwxId(account.id))} · ${escapeHtml(pwxModeLabel(mode))}</p>
+      <dl class="pwx-runtime-list"><div><dt>完整账号 ID</dt><dd title="${escapeHtml(account.id)}">${escapeHtml(shortPwxId(account.id))}</dd></div><div><dt>当前 Agent</dt><dd>${escapeHtml(account.agentName || account.agentId || '默认')}</dd></div></dl>
+      <button type="button" class="btn btn-ghost btn-block" id="pwx-add-account">添加另一个个人微信</button>
+      <div class="pwx-danger-zone">
+        <p class="pwx-panel-copy">退出登录会删除当前账号会话；关闭浏览器不会。</p>
+        <button type="button" class="btn btn-danger btn-block" id="pwx-logout">退出微信登录</button>
+      </div>
     `
   }
 
-  const logsHtml = isOnline ? `
-    <details class="pwx-advanced">
-      <summary>出站记录 <small>${outbound.length} 条</small></summary>
-      <div class="list pwx-outbound pwx-advanced-body">${outbound.length === 0 ? '<p class="empty">暂无出站</p>' : outbound.slice(-8).reverse().map((o) => `
-        <div class="list-item"><div><strong>${escapeHtml(o.toUserId || '—')}</strong><small>${escapeHtml(o.text || '')}</small></div></div>
-      `).join('')}</div>
-    </details>
-    <details class="pwx-advanced">
-      <summary>最近消息</summary>
-      <div class="list pwx-events pwx-advanced-body">${events.length === 0 ? '<p class="empty">暂无消息</p>' : events.slice(0, 8).map((e) => `
-        <button type="button" class="list-item clickable pwx-event" data-conv="${escapeHtml(e.conversationId || '')}" data-user="${escapeHtml(e.senderId || '')}" data-text="${escapeHtml(e.text || '')}">
-          <div><strong>${escapeHtml(e.senderName || e.senderId || '—')}</strong><small>${escapeHtml(e.text || '')}</small></div>
-        </button>
-      `).join('')}</div>
-    </details>
-  ` : ''
+  const runtime = account?.runtime || {}
+  const runtimePanelHtml = account ? `
+    <h3 class="pwx-panel-title">Runtime 与画面</h3>
+    <p class="pwx-panel-copy pwx-pipeline-hint">${escapeHtml(pipelineHint)}</p>
+    <dl class="pwx-runtime-list">
+      <div><dt>Runtime</dt><dd>${escapeHtml(runtime.runtimeState || runtimeState || 'unknown')}</dd></div>
+      <div><dt>WeChat</dt><dd>${escapeHtml(runtime.wechatState || wechatState || 'unknown')}</dd></div>
+      <div><dt>Bridge</dt><dd>${escapeHtml(runtime.bridgeState || 'unknown')}</dd></div>
+      <div><dt>Transport</dt><dd>${escapeHtml(account.remoteView?.transport || runtime.remoteTransport || account.viewer?.mode || 'unavailable')}</dd></div>
+      <div><dt>Generation</dt><dd>${escapeHtml(runtime.generation ?? runtime.runtimeGeneration ?? '—')}</dd></div>
+    </dl>
+    ${desktopRunning
+      ? `<button type="button" class="btn btn-secondary btn-block" id="pwx-restart-runtime">重启 Runtime</button>
+         <button type="button" class="btn btn-ghost btn-block" id="pwx-stop-runtime">停止 Runtime</button>`
+      : `<button type="button" class="btn btn-primary btn-block" id="pwx-start-desktop">启动 Runtime</button>`}
+  ` : '<div class="pwx-empty-state">选择账号后查看 Runtime</div>'
 
-  side.innerHTML = `<div class="stack pwx-side-stack">${accountPickerHtml}${controlsHtml}${logsHtml}</div>`
+  const eventsPanelHtml = isOnline ? `
+    <h3 class="pwx-panel-title">消息闭环</h3>
+    <p class="pwx-panel-copy">按 conversation、sender、私聊/群聊、@、路由与发送回执核对链路。</p>
+    <div id="pwx-manual-panel" ${mode === 'MANUAL' ? '' : 'hidden'}>
+      <span class="pwx-section-label">人工发送</span>
+      <div class="stack">
+        <input id="pwx-send-conv" class="input" placeholder="Conversation ID" />
+        <input id="pwx-send-user" class="input" placeholder="Sender / User ID" />
+        <textarea id="pwx-send-text" class="textarea" rows="3" placeholder="消息内容"></textarea>
+        <button type="button" class="btn btn-primary" id="pwx-send-btn">发送到当前会话</button>
+      </div>
+    </div>
+    <div class="pwx-log-section"><div class="pwx-log-heading"><span>最近入站</span><small>${events.length} 条</small></div><div class="list pwx-log-list pwx-events">${events.length ? renderPwxEvents(events) : '<div class="pwx-empty-state">消息桥尚未捕获新消息</div>'}</div></div>
+    <div class="pwx-log-section"><div class="pwx-log-heading"><span>最近出站</span><small class="pwx-outbound-count">${outbound.length} 条</small></div><div class="list pwx-log-list pwx-outbound">${outbound.length ? renderPwxOutbound(outbound) : '<div class="pwx-empty-state">暂无出站记录</div>'}</div></div>
+  ` : '<div class="pwx-empty-state">微信登录后显示消息闭环</div>'
+
+  const preferredPanel = side.dataset.pwxPanel || 'account'
+  side.innerHTML = `<div class="pwx-side-stack">
+    ${accountPickerHtml}
+    ${quickControlsHtml}
+    <nav class="pwx-local-nav" role="tablist" aria-label="个人微信控制区">
+      <button type="button" data-pwx-panel-target="account" role="tab">账号</button>
+      <button type="button" data-pwx-panel-target="runtime" role="tab">Runtime</button>
+      <button type="button" data-pwx-panel-target="events" role="tab">事件</button>
+    </nav>
+    <div class="pwx-control-panels">
+      <section class="pwx-control-panel" data-pwx-panel="account" role="tabpanel">${accountPanelHtml}</section>
+      <section class="pwx-control-panel" data-pwx-panel="runtime" role="tabpanel">${runtimePanelHtml}</section>
+      <section class="pwx-control-panel" data-pwx-panel="events" role="tabpanel">${eventsPanelHtml}</section>
+    </div>
+  </div>`
   if (account?.id) side.dataset.pwxAccountId = account.id
   else delete side.dataset.pwxAccountId
   ensurePwxSideDelegation(side, viewer, statusEl)
   updatePwxModeBar(side, mode)
+  activatePwxPanel(side, preferredPanel)
+
+  side.querySelector('#pwx-account-filter')?.addEventListener('input', (event) => {
+    const query = event.target.value.trim().toLowerCase()
+    const select = side.querySelector('#pwx-account')
+    select?.querySelectorAll('option').forEach((option) => {
+      option.hidden = Boolean(query) && !option.textContent.toLowerCase().includes(query)
+    })
+    select?.querySelectorAll('optgroup').forEach((group) => {
+      group.hidden = [...group.querySelectorAll('option')].every((option) => option.hidden)
+    })
+  })
 
   side.querySelector('#pwx-account')?.addEventListener('change', async (event) => {
     pwxSelectedAccountId = event.target.value
@@ -885,14 +1040,38 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
 
   side.querySelector('#pwx-start-desktop')?.addEventListener('click', async () => {
     try {
-      await fetchJson(`/api/channels/personal-wechat/accounts/${account.id}/login/resume`, {
+      const action = hasV2Runtime || isOnline ? 'runtime/start' : 'login/resume'
+      await fetchJson(`/api/channels/personal-wechat/accounts/${account.id}/${action}`, {
         method: 'POST',
         body: '{}',
       })
-      showToast('远程桌面已恢复')
+      showToast('Runtime 已启动')
       await refreshPage()
     } catch (error) {
       showToast(error.message, true)
+    }
+  })
+
+  side.querySelector('#pwx-restart-runtime')?.addEventListener('click', async () => {
+    if (!global.confirm('确定重启这个微信 Runtime？远程画面会短暂断开，但账号配置会保留。')) return
+    try {
+      await fetchJson(`/api/channels/personal-wechat/accounts/${account.id}/runtime/restart`, { method: 'POST', body: '{}' })
+      showToast('Runtime 正在重启', false, 0)
+      await refreshPage()
+    } catch (error) {
+      showToast(error.message || 'Runtime 重启失败', true)
+    }
+  })
+
+  side.querySelector('#pwx-stop-runtime')?.addEventListener('click', async () => {
+    if (!global.confirm('确定停止这个微信 Runtime？停止后消息检测与自动回复会暂停。')) return
+    try {
+      await fetchJson(`/api/channels/personal-wechat/accounts/${account.id}/runtime/stop`, { method: 'POST', body: '{}' })
+      pwxRemoteView.detach()
+      showToast('Runtime 已停止')
+      await refreshPage()
+    } catch (error) {
+      showToast(error.message || 'Runtime 停止失败', true)
     }
   })
 
@@ -904,35 +1083,36 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
     })
   })
 
-  side.querySelector('#pwx-login')?.addEventListener('click', async () => {
-    const loginBtn = side.querySelector('#pwx-login')
-    if (loginBtn?.disabled) return
-    setPwxLoginLoading({ statusEl, viewer, side, showToast })
-    try {
-      const created = await fetchJson('/api/channels/personal-wechat/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      })
-      const accountId = created.account?.id
-      if (!accountId) throw new Error('创建登录会话失败')
-      pwxSelectedAccountId = accountId
-      global.localStorage?.setItem(PWX_SELECTED_ACCOUNT_KEY, accountId)
-      if (channelMode === 'mock') {
-        await fetchJson(`/api/channels/personal-wechat/accounts/${accountId}/login/confirm`, {
+  side.querySelectorAll('#pwx-login, #pwx-add-account').forEach((loginButton) => {
+    loginButton.addEventListener('click', async () => {
+      if (loginButton.disabled) return
+      setPwxLoginLoading({ statusEl, viewer, side, showToast })
+      try {
+        const created = await fetchJson('/api/channels/personal-wechat/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ displayName: '测试个人微信' }),
+          body: '{}',
         })
-        showToast('Mock 模式登录成功')
-      } else {
-        showToast('远程桌面已启动，请在画面中用微信扫码登录')
+        const accountId = created.account?.id
+        if (!accountId) throw new Error('创建登录会话失败')
+        pwxSelectedAccountId = accountId
+        global.localStorage?.setItem(PWX_SELECTED_ACCOUNT_KEY, accountId)
+        if (channelMode === 'mock') {
+          await fetchJson(`/api/channels/personal-wechat/accounts/${accountId}/login/confirm`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ displayName: '测试个人微信' }),
+          })
+          showToast('Mock 模式登录成功')
+        } else {
+          showToast('远程桌面已启动，请在画面中用微信扫码登录')
+        }
+        await refreshPage()
+      } catch (error) {
+        showToast(error.message || '启动失败，请重试', true)
+        await refreshPage()
       }
-      await refreshPage()
-    } catch (error) {
-      showToast(error.message || '启动失败，请重试', true)
-      await refreshPage()
-    }
+    })
   })
 
   side.querySelector('#pwx-ack-login')?.addEventListener('click', async () => {

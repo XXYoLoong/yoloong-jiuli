@@ -113,3 +113,15 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: The UI-triggered account reconcile path still treated the allowlisted V2 account as a legacy Desktop and attempted to launch a second WeChat on historical display `:90` against the same Profile. Those duplicate launches aborted and destabilized the formal `:200` session.
 - Decision or adjustment: Every allowlisted V2 account must bypass legacy Desktop reconcile completely. Reconcile may attach Core's observer to an already-running V2 state, but it cannot probe, launch, revive, or stop the legacy Desktop instance.
 - Next step: Deploy the reconcile isolation fix, restore the formal session once, and rerun the real replies without any competing launcher.
+
+### 2026-08-24 Round 19
+- Current action: Verified both purported real replies from the rendered WeChat conversations and implemented the PDR frontend in parallel.
+- Key result: `native_sent` was a false-positive executor acknowledgement: both private and group screenshots contained only left-aligned inbound bubbles. In parallel, the UI now exposes Runtime/WeChat/Bridge/Remote View state, large-account filtering, mode/Agent/group policy controls, event-chain stages, stale/error handling, and mobile-first controls.
+- Decision or adjustment: Do not accept an executor exit code as delivery evidence. Keep real bubble inspection as the delivery gate, and expose the authoritative SQL runtime state directly in the account response so the frontend does not substitute legacy Desktop status.
+- Next step: Fix the live sender session/focus path, deploy the frontend and runtime-state response together, then require a right-aligned bubble in both `游龙` and `YoLoong`.
+
+### 2026-08-24 Round 20
+- Current action: Diagnosed the live sender against Xpra display geometry and the systemd-owned accessibility session.
+- Key result: An attached HTML client had resized display `:200` to `316x560`, while WeChat retained a `759x677` window. Pointer coordinates were clipped into the emoji toolbar, and the sender was not loading `/run/personal-wechat-<account>/session.env`, so AT-SPI could not attach to the live bus.
+- Decision or adjustment: Fix Xpra at `1280x800` with `--resize-display=no`, repair an already-shrunk framebuffer before sending, pass the account ID into the executor, and load the matching systemd RuntimeDirectory session before AT-SPI/xdotool automation.
+- Next step: Publish the immutable release, restart only the formal V2 Desktop to apply fixed display ownership, and rerun real private/group bubble verification.

@@ -67,7 +67,7 @@ test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
   const session = await readFile(join(runtimeDir, 'runtime-xpra-session.sh'), 'utf8')
   const installer = await readFile(join(root, 'deploy', 'install-personal-wechat-runtime.sh'), 'utf8')
   const requiredFlags = [
-    '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=1280x800',
+    '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=no',
     '--exit-with-children=no', '--exit-with-client=no', '--start-new-commands=no',
     '--file-transfer=no', '--printing=no', '--clipboard=no', '--notifications=no',
     '--webcam=no', '--speaker=disabled', '--microphone=disabled', '--pulseaudio=no',

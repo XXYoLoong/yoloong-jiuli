@@ -230,12 +230,19 @@ export class PersonalWechatService {
     const instance = this.instanceManager.getInstance(account.desktopInstanceId)
     const agent = account.agentId ? this.store.getAgent(account.agentId) : this.store.getDefaultAgent()
     const remoteView = this.runtimeController?.getPublicRemoteView?.(account, instance) || null
+    const runtime = this.runtimeController
+      ? {
+          ...this.runtimeController.runtimeState(account.id),
+          enabled: this.runtimeController.isEnabled(account.id),
+        }
+      : null
     return {
       ...account,
       agentName: agent?.name || null,
       desktopStatus: instance?.status || 'unknown',
       wechatStatus: instance?.wechatStatus || account.loginStatus,
       viewer: instance ? this.instanceManager.getViewerInfo(instance.instanceId) : null,
+      runtime,
       remoteView,
     }
   }

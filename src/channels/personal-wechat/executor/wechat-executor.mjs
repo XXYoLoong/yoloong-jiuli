@@ -63,6 +63,7 @@ export class WechatExecutor {
         sendScript,
         '--display', display,
         '--profile', profile,
+        '--account-id', accountId,
         '--conversation-id', action.conversationId || '',
         '--to-user', action.toUserId || '',
         '--to-name', action.toUserName || action.toUserId || '',

@@ -8,6 +8,7 @@ TO_NAME=""
 CONVERSATION_TYPE="private"
 TEXT=""
 PROFILE="${PWX_PROFILE:-}"
+ACCOUNT_ID="${PWX_ACCOUNT_ID:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -18,6 +19,7 @@ while [ $# -gt 0 ]; do
     --conversation-type) CONVERSATION_TYPE="$2"; shift 2 ;;
     --text) TEXT="$2"; shift 2 ;;
     --profile) PROFILE="$2"; shift 2 ;;
+    --account-id) ACCOUNT_ID="$2"; shift 2 ;;
     *) shift ;;
   esac
 done
@@ -38,7 +40,44 @@ if [ -n "$PROFILE" ] && [ -f "$PROFILE/session.env" ]; then
   export DISPLAY="$DISPLAY_ID"
 fi
 
+# V2 keeps the accessibility and D-Bus session under systemd's private
+# RuntimeDirectory, not inside the persistent WeChat profile. Load it before
+# invoking AT-SPI so UI automation targets the live desktop session.
+RUNTIME_SESSION=""
+if [ -n "$ACCOUNT_ID" ] && [ -f "/run/personal-wechat-${ACCOUNT_ID}/session.env" ]; then
+  RUNTIME_SESSION="/run/personal-wechat-${ACCOUNT_ID}/session.env"
+else
+  for candidate in /run/personal-wechat-*/session.env; do
+    [ -f "$candidate" ] || continue
+    if grep -Fxq "DISPLAY=${DISPLAY_ID}" "$candidate"; then
+      RUNTIME_SESSION="$candidate"
+      break
+    fi
+  done
+fi
+if [ -n "$RUNTIME_SESSION" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$RUNTIME_SESSION"
+  set +a
+  export DISPLAY="$DISPLAY_ID"
+  if [ -n "${PROFILE:-}" ]; then
+    export HOME="$PROFILE"
+    export XAUTHORITY="$PROFILE/.Xauthority"
+  fi
+fi
+
 command -v xdotool >/dev/null || { echo "xdotool required" >&2; exit 1; }
+
+# Xpra HTML clients must never be allowed to shrink the automation desktop.
+# Repair an already-resized V2 session before using absolute UI coordinates.
+if command -v xrandr >/dev/null 2>&1; then
+  current_mode="$(xrandr --current 2>/dev/null | awk '/ connected / {print $3; exit}' | cut -d+ -f1)"
+  if [ "$current_mode" != "1280x800" ]; then
+    xrandr --output screen --mode 1280x800 >/dev/null 2>&1 || true
+    sleep 0.25
+  fi
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ATSPI_SEND="${SCRIPT_DIR}/wechat-atspi/send_message.py"
