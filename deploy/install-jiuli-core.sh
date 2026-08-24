@@ -86,6 +86,9 @@ cd "$release_dir"
 chown -R root:root "$release_dir"
 find "$release_dir" -type d -exec chmod u=rwx,go=rx {} +
 find "$release_dir" -type f -exec chmod u=rw,go=r {} +
+# Runtime entrypoints are executed directly by systemd. Restore only this
+# allowlisted directory after normalizing the immutable release permissions.
+find "$release_dir/deploy/runtime" -maxdepth 1 -type f ! -name '*.sudoers' -exec chmod 0755 {} +
 
 install -o root -g root -m 0644 "${release_dir}/deploy/systemd/jiuli-core.service" /etc/systemd/system/jiuli-core.service
 install -d -o miaomiao -g miaomiao -m 0750 "${DATA_DIR}/soak"

@@ -77,3 +77,15 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: The first settled production snapshot reports SQL integrity `ok`, healthy local/legacy/public HTTP, authenticated WeChat, and zero restarts for the new Core and formal Desktop/Bridge. It truthfully retains the Bridge semantic-tree warning.
 - Decision or adjustment: Add Chromium/Electron's renderer accessibility switch to the existing isolated launch command as a reversible compatibility adjustment, then judge it only by the live AT-SPI tree and Bridge result.
 - Next step: Publish the compatibility release, restart only the canary Runtime, and inspect the actual semantic tree before changing any parser.
+
+### 2026-08-24 Round 13
+- Current action: Repaired a release-permission regression exposed by the canary restart and restored the formal Desktop/Bridge immediately.
+- Key result: Core release permission normalization had removed execute bits from direct systemd Runtime entrypoints. Restoring the tightly allowlisted runtime entrypoints returned both units to `active` with fresh PIDs and zero post-repair restarts; no Profile or SQL data was changed.
+- Decision or adjustment: Make executable restoration part of the Core installer while keeping the sudoers file non-executable. This converts the live repair into repeatable deployment behavior.
+- Next step: Complete the live renderer-accessibility tree probe, retain or revert the flag based on evidence, then run the stage regression suite.
+
+### 2026-08-24 Round 14
+- Current action: Completed the live renderer-accessibility experiment and reverted it based on the observed tree.
+- Key result: With `--force-renderer-accessibility`, the running WeChat process disappeared entirely from the AT-SPI registry instead of exposing chat children. The experiment was therefore rejected rather than being carried forward as an unverified fix.
+- Decision or adjustment: Restore the previously verified launch command and keep the Bridge warning honest. Further receive work must use evidence-backed targeted scanning or a clearly bounded fallback, not this renderer flag.
+- Next step: Deploy the permission fix plus flag rollback, prove the authenticated desktop and prior AT-SPI shell are restored, and continue from that stable runtime.

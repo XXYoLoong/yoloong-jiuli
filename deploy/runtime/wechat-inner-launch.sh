@@ -29,4 +29,4 @@ mkdir -p "$PWX_PROFILE/inbox" "$PWX_PROFILE/observer" "$PWX_PROFILE/bridge" \
 openbox --sm-disable >>"$PWX_PROFILE/openbox.log" 2>&1 &
 
 # The outer profile flock is the sole same-profile concurrency authority.
-exec "$WECHAT_BIN" --no-sandbox --force-renderer-accessibility
+exec "$WECHAT_BIN" --no-sandbox

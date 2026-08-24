@@ -22,6 +22,7 @@ test('runtime deployment shell scripts pass bash syntax validation', () => {
     join(runtimeDir, 'wait-session-env.sh'),
     join(runtimeDir, 'runtime-bridge.sh'),
     join(runtimeDir, 'jiuli-pwx-runtime-ctl'),
+    join(root, 'deploy', 'install-jiuli-core.sh'),
     join(root, 'deploy', 'install-personal-wechat-runtime.sh'),
   ]
   for (const script of scripts) {
@@ -55,6 +56,11 @@ test('desktop unit owns the runtime directory and bridge follows desktop lifecyc
   assert.match(bridge, /Requires=personal-wechat-desktop@%i\.service/)
   assert.match(bridge, /PartOf=personal-wechat-desktop@%i\.service/)
   assert.doesNotMatch(bridge, /^RuntimeDirectory=/m)
+})
+
+test('core installer preserves direct systemd runtime entrypoints', async () => {
+  const installer = await readFile(join(root, 'deploy', 'install-jiuli-core.sh'), 'utf8')
+  assert.match(installer, /deploy\/runtime.*! -name '\*\.sudoers'.*chmod 0755/)
 })
 
 test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
@@ -93,7 +99,7 @@ test('resolver, profile lock, helper, and sudoers enforce the command boundary',
   assert.match(desktop, /XDG_DATA_HOME/)
   assert.match(inner, /openbox --sm-disable/)
   assert.match(inner, /LIBGL_ALWAYS_SOFTWARE=1/)
-  assert.match(inner, /--force-renderer-accessibility/)
+  assert.doesNotMatch(inner, /--force-renderer-accessibility/)
   assert.doesNotMatch(inner, /\bpkill\b|kill_other/)
   assert.match(helper, /\^\(start\|stop\|restart\)\$/)
   assert.match(helper, /\^pwx_\[A-Za-z0-9-\]\+\$/)
