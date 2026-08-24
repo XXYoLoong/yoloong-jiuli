@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -55,13 +56,17 @@ def find_target(tsv: str, target: str) -> tuple[int, int]:
             confidence = float(row.get("conf", "-1"))
         except ValueError:
             confidence = -1
-        if not text or confidence < 10:
+        # Mixed Chinese/Latin contact rows can receive very low confidence
+        # even when the bounding box and glyphs are correct. Structural TSV
+        # rows use -1; keep every real word for exact normalized matching.
+        if not text or confidence < 0:
             continue
         key = (row.get("block_num", ""), row.get("par_num", ""), row.get("line_num", ""))
         row["normalized"] = text
         lines.setdefault(key, []).append(row)
 
     wanted = normalized(target)
+    matches: list[tuple[int, int, int]] = []
     for words in lines.values():
         words.sort(key=lambda row: int(row["left"]))
         joined = "".join(row["normalized"] for row in words)
@@ -82,7 +87,18 @@ def find_target(tsv: str, target: str) -> tuple[int, int]:
         top = min(int(row["top"]) for row in matched)
         right = max(int(row["left"]) + int(row["width"]) for row in matched)
         bottom = max(int(row["top"]) + int(row["height"]) for row in matched)
-        return (left + right) // 2, (top + bottom) // 2
+        # Prefer the chat-name header line (name + right-aligned clock) over
+        # the same word appearing inside another row's message preview.
+        score = 0
+        if start == 0:
+            score += 100
+        if re.search(r"(?:[01]?\d|2[0-3]):[0-5]\d$", joined):
+            score += 80
+        score -= max(0, len(joined) - len(wanted))
+        matches.append((score, (left + right) // 2, (top + bottom) // 2))
+    if matches:
+        _score, x, y = max(matches)
+        return x, y
     raise RuntimeError(f"conversation not visible: {target}")
 
 
@@ -119,17 +135,28 @@ def select_visible_chat(target: str) -> None:
         time.sleep(0.8)
 
         run(["import", "-window", "root", root])
-        title_x = win_x + min(282, width // 3)
-        title_width = max(200, width - (title_x - win_x))
+        # The title lives in the compact header band to the right of the
+        # 282px navigation/chat-list column. A tight crop prevents the large
+        # blank header and toolbar glyphs from overwhelming Tesseract.
+        title_x = win_x + min(290, width // 3)
+        title_y = win_y + 18
+        title_width = min(520, max(240, width - (title_x - win_x) - 24))
+        title_height = 44
         run([
             "convert", root,
-            "-crop", f"{title_width}x82+{title_x}+{win_y}", "+repage",
+            "-crop", f"{title_width}x{title_height}+{title_x}+{title_y}", "+repage",
             "-resize", "300%", "-colorspace", "Gray", "-contrast-stretch", "1%x1%",
             title,
         ])
-        title_text = normalized(run(
-            ["tesseract", title, "stdout", "-l", "chi_sim+eng", "--psm", "7"],
-            capture=True,
+        title_text = "".join((
+            normalized(run(
+                ["tesseract", title, "stdout", "-l", "eng", "--psm", "7"],
+                capture=True,
+            )),
+            normalized(run(
+                ["tesseract", title, "stdout", "-l", "chi_sim+eng", "--psm", "7"],
+                capture=True,
+            )),
         ))
         if normalized(target) not in title_text:
             raise RuntimeError(f"selected title mismatch: wanted={target} actual={title_text}")

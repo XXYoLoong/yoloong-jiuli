@@ -65,6 +65,7 @@ test('core installer preserves direct systemd runtime entrypoints', async () => 
 
 test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
   const session = await readFile(join(runtimeDir, 'runtime-xpra-session.sh'), 'utf8')
+  const inner = await readFile(join(runtimeDir, 'wechat-inner-launch.sh'), 'utf8')
   const installer = await readFile(join(root, 'deploy', 'install-personal-wechat-runtime.sh'), 'utf8')
   const requiredFlags = [
     '--daemon=no', '--tcp-auth=none', '--html=on', '--resize-display=no', '--xvfb=',
@@ -78,6 +79,11 @@ test('Xpra 6.5.3 command uses the verified minimal surface', async () => {
   assert.match(session, /--bind-tcp="127\.0\.0\.1:/)
   assert.match(session, /Xvfb -screen 0 1280x800x24/)
   assert.match(session, /at-spi\/bus_\$\{PWX_DISPLAY_ID\}/)
+  assert.match(session, /PERSONAL_WECHAT_XPRA_VIEW_MODE:-seamless/)
+  assert.match(session, /XPRA_SUBCOMMAND=start\b/)
+  assert.match(session, /XPRA_SUBCOMMAND=start-desktop/)
+  assert.match(session, /exec xpra "\$XPRA_SUBCOMMAND"/)
+  assert.match(inner, /PWX_XPRA_VIEW_MODE:-desktop/)
   assert.doesNotMatch(session, /--mmap=no/)
   assert.match(installer, /xpra-common xpra-server xpra-x11 xpra-codecs xpra-client xpra-client-gtk3/)
   assert.doesNotMatch(installer, /for package in xpra xpra-client/)
@@ -114,6 +120,8 @@ test('native sender verifies visible conversation selection before typing', asyn
   const selector = await readFile(join(root, 'scripts', 'wechat-atspi', 'click_visible_chat.py'), 'utf8')
   assert.match(sender, /click_visible_chat\.py/)
   assert.match(sender, /VISUAL_SELECTED=1/)
+  assert.match(sender, /verified conversation selection failed/)
+  assert.match(sender, /REQUIRE_VERIFIED_SELECTION/)
   assert.match(sender, /best_area/)
   assert.match(selector, /selected title mismatch/)
   assert.match(selector, /tesseract/)

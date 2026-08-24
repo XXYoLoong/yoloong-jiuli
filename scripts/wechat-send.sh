@@ -89,10 +89,20 @@ if [ -z "$SEND_NAME" ] || [ "$SEND_NAME" = "未知联系人" ]; then
 fi
 
 VISUAL_SELECTED=0
+REQUIRE_VERIFIED_SELECTION=0
+case "$SEND_NAME" in
+  ocr_peer|ocr_inbox|unknown|"") ;;
+  *) REQUIRE_VERIFIED_SELECTION=1 ;;
+esac
 if [ -f "$VISIBLE_CHAT_SELECT" ] && [ -n "$SEND_NAME" ]; then
   if python3 "$VISIBLE_CHAT_SELECT" --display "$DISPLAY_ID" --to-name "$SEND_NAME"; then
     VISUAL_SELECTED=1
   fi
+fi
+
+if [ "$REQUIRE_VERIFIED_SELECTION" -eq 1 ] && [ "$VISUAL_SELECTED" -ne 1 ]; then
+  echo "verified conversation selection failed: $SEND_NAME" >&2
+  exit 1
 fi
 
 if [ "$VISUAL_SELECTED" -eq 0 ] && [ -f "$ATSPI_SEND" ] && [ -n "$SEND_NAME" ]; then
