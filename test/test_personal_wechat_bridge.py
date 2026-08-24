@@ -150,6 +150,7 @@ class OcrFallbackTests(unittest.TestCase):
         self.assertIsNotNone(candidate)
         self.assertEqual(candidate["conversation_type"], "private")
         self.assertEqual(candidate["sender_name"], "游龙")
+        self.assertRegex(candidate["sender_id"], r"^wx_ocr_[0-9a-f]{16}$")
         self.assertEqual(candidate["content"], "测试2")
         self.assertFalse(candidate["mentioned_me"])
 
@@ -163,6 +164,9 @@ class OcrFallbackTests(unittest.TestCase):
         self.assertEqual(candidate["sender_name"], "游龙")
         self.assertEqual(candidate["content"], "@LI 在吗")
         self.assertTrue(candidate["mentioned_me"])
+
+    def test_unknown_conversation_is_never_promoted_to_reply_event(self):
+        self.assertIsNone(bridge._candidate_from_ocr_row("未知群聊", "张三: 你好", "15:23"))
 
 
 class LoopTests(unittest.TestCase):

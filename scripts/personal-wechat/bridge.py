@@ -472,11 +472,9 @@ class AtspiScanner:
         return events
 
 
-OCR_SYSTEM_CONVERSATIONS = {
-    "weixin team",
-    "wechat team",
-    "tencent news",
-    "文件传输助手",
+OCR_ALLOWED_CONVERSATIONS = {
+    "游龙": "private",
+    "yoloong": "group",
 }
 
 
@@ -503,12 +501,13 @@ def _parse_ocr_chat_row(text: str) -> tuple[str, str, str]:
 def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dict[str, Any]]:
     name = re.sub(r"\s+", " ", name).strip()
     preview = re.sub(r"\s+", " ", preview).strip()
-    if not name or not preview or name.casefold() in OCR_SYSTEM_CONVERSATIONS:
+    conversation_kind = OCR_ALLOWED_CONVERSATIONS.get(name.casefold())
+    if not name or not preview or not clock or conversation_kind is None:
         return None
 
     mention_marker = bool(re.search(r"\[(?:you were mentioned|有人@我)\]|有人@我", preview, re.I))
     content = re.sub(r"^\[(?:you were mentioned|有人@我)\]\s*", "", preview, flags=re.I).strip()
-    known_group = name.casefold() == "yoloong"
+    known_group = conversation_kind == "group"
     sender_name = name
     sender_match = re.match(r"^([^:：]{1,40})[:：]\s*(.+)$", content)
     if sender_match and (known_group or mention_marker):
@@ -523,12 +522,12 @@ def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dic
         "conversation_id": conversation_id,
         "conversation_name": name,
         "conversation_type": "group" if is_group else "private",
-        "sender_id": None,
+        "sender_id": f"wx_ocr_{hashlib.sha1(sender_name.encode('utf-8')).hexdigest()[:16]}",
         "sender_name": sender_name,
         "content": content,
         "mentioned_me": mentioned,
         "source": ["ocr_chat_list"],
-        "source_event_id": f"ocr-chat-list\x1f{name}\x1f{preview}\x1f{clock}",
+        "source_event_id": f"ocr-chat-list-v2\x1f{name}\x1f{preview}\x1f{clock}",
     }
 
 
@@ -538,6 +537,7 @@ class OcrChatListScanner:
     def __init__(self, profile: Path) -> None:
         self.work_dir = profile / "bridge" / "ocr"
         self.work_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.emitted_rows: dict[str, tuple[str, str]] = {}
 
     @staticmethod
     def _largest_wechat_window() -> tuple[int, int, int, int, int]:
@@ -550,6 +550,7 @@ class OcrChatListScanner:
             encoding="utf-8",
             errors="replace",
             check=False,
+            timeout=3,
         )
         best: Optional[tuple[int, int, int, int, int]] = None
         best_area = 0
@@ -564,6 +565,7 @@ class OcrChatListScanner:
                 encoding="utf-8",
                 errors="replace",
                 check=False,
+                timeout=3,
             )
             values = dict(re.findall(r"^(X|Y|WIDTH|HEIGHT)=(-?\d+)$", geometry.stdout, re.M))
             if not all(key in values for key in ("X", "Y", "WIDTH", "HEIGHT")):
@@ -602,6 +604,7 @@ class OcrChatListScanner:
             encoding="utf-8",
             errors="replace",
             check=False,
+            timeout=5,
         )
         if captured.returncode != 0:
             raise SourceUnavailable(f"desktop capture failed: {captured.stderr.strip()[:160]}")
@@ -645,6 +648,7 @@ class OcrChatListScanner:
                             encoding="utf-8",
                             errors="replace",
                             check=False,
+                            timeout=8,
                         )
                         if result.returncode == 0 and result.stdout.strip():
                             ocr_parts.append(result.stdout.strip())
@@ -652,9 +656,11 @@ class OcrChatListScanner:
                         continue
                     name, preview, clock = _parse_ocr_chat_row("\n".join(ocr_parts))
                     candidate = _candidate_from_ocr_row(name, preview, clock)
-                    if candidate is not None:
+                    signature = (preview, clock)
+                    if candidate is not None and self.emitted_rows.get(name) != signature:
                         candidates.append(candidate)
-        except OSError as exc:
+                        self.emitted_rows[name] = signature
+        except (OSError, subprocess.TimeoutExpired) as exc:
             raise SourceUnavailable(f"OCR chat-list scan failed: {exc}") from exc
         return candidates
 
@@ -815,6 +821,7 @@ class Bridge:
         self.backoff = ExponentialBackoff()
         self.source_ready = False
         self.last_source_error: Optional[str] = None
+        self.recent_candidates: dict[tuple[str, str, str], float] = {}
 
     def _wait(self, timeout: float) -> bool:
         woke = self.wake.wait(timeout)
@@ -858,7 +865,22 @@ class Bridge:
                         self.store.assert_generation()
                         for candidate in candidates:
                             self.store.assert_generation()
-                            self.sink.append(canonical_event(self.config.account_id, candidate))
+                            signature = (
+                                str(candidate.get("conversation_name") or ""),
+                                str(candidate.get("sender_name") or ""),
+                                str(candidate.get("content") or ""),
+                            )
+                            observed = time.monotonic()
+                            previous = self.recent_candidates.get(signature)
+                            if previous is not None and observed - previous < 120:
+                                continue
+                            if self.sink.append(canonical_event(self.config.account_id, candidate)):
+                                self.recent_candidates[signature] = observed
+                        cutoff = time.monotonic() - 120
+                        self.recent_candidates = {
+                            key: seen_at for key, seen_at in self.recent_candidates.items()
+                            if seen_at >= cutoff
+                        }
                         self.backoff.reset()
                         self.source_ready = True
                         self.last_source_error = None

@@ -27,6 +27,12 @@ test -f "$RUNTIME_SOURCE/wait-session-env.sh"
 test -f "$RUNTIME_SOURCE/runtime-bridge.sh"
 test -f /opt/wechat/wechat
 test -f "$RELEASE_ROOT/scripts/personal-wechat/bridge.py"
+command -v xdotool >/dev/null
+command -v import >/dev/null
+command -v tesseract >/dev/null
+python3 -c 'from PIL import Image, ImageOps'
+tesseract --list-langs 2>/dev/null | grep -Fx chi_sim >/dev/null
+tesseract --list-langs 2>/dev/null | grep -Fx eng >/dev/null
 
 chown root:root "$RUNTIME_SOURCE"/*
 chmod 0755 \
