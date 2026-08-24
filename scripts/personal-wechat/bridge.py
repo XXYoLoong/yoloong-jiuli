@@ -163,7 +163,12 @@ def load_and_validate_config(
         raise ConfigurationError("runtime generation is not canonical")
 
     data_dir = Path(source_env.get("MIAOMIAO_DATA_DIR", "/var/lib/miaomiao-core")).resolve()
-    profiles_root = (data_dir / "personal-wechat" / "profiles").resolve()
+    profiles_root = Path(
+        source_env.get(
+            "PERSONAL_WECHAT_PROFILE_ROOT",
+            str(data_dir / "personal-wechat" / "profiles"),
+        )
+    ).resolve()
     profile = Path(values["PROFILE"]).resolve(strict=True)
     if not profile.is_dir() or not _inside(profile, profiles_root):
         raise ConfigurationError("PROFILE is outside the managed profiles root")
