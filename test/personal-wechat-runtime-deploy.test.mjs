@@ -28,6 +28,21 @@ test('runtime deployment shell scripts pass bash syntax validation', () => {
     execFileSync('bash', ['-n', bashPath(script)], { stdio: 'pipe' })
   }
   execFileSync(process.execPath, ['--check', join(runtimeDir, 'pwx-runtime-config.mjs')], { stdio: 'pipe' })
+  execFileSync(process.execPath, ['--check', join(root, 'scripts', 'soak-snapshot.mjs')], { stdio: 'pipe' })
+})
+
+test('soak timer records evidence without controlling either runtime', async () => {
+  const snapshot = await readFile(join(root, 'scripts', 'soak-snapshot.mjs'), 'utf8')
+  const service = await readFile(join(systemdDir, 'jiuli-soak-snapshot.service'), 'utf8')
+  const timer = await readFile(join(systemdDir, 'jiuli-soak-snapshot.timer'), 'utf8')
+  assert.match(snapshot, /integrity_check/)
+  assert.match(snapshot, /personal-wechat-desktop@/)
+  assert.match(snapshot, /personal-wechat-bridge@/)
+  assert.match(snapshot, /snapshots\.jsonl/)
+  assert.doesNotMatch(snapshot, /systemctl[^\n]*(start|stop|restart)/)
+  assert.match(service, /Type=oneshot/)
+  assert.match(service, /NoNewPrivileges=true/)
+  assert.match(timer, /OnUnitActiveSec=5min/)
 })
 
 test('desktop unit owns the runtime directory and bridge follows desktop lifecycle', async () => {

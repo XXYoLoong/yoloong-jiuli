@@ -1,0 +1,12 @@
+[Unit]
+Description=Capture Yoloong JiuLi V2 soak evidence every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+Persistent=true
+Unit=jiuli-soak-snapshot.service
+
+[Install]
+WantedBy=timers.target

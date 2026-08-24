@@ -88,8 +88,19 @@ find "$release_dir" -type d -exec chmod u=rwx,go=rx {} +
 find "$release_dir" -type f -exec chmod u=rw,go=r {} +
 
 install -o root -g root -m 0644 "${release_dir}/deploy/systemd/jiuli-core.service" /etc/systemd/system/jiuli-core.service
+install -d -o miaomiao -g miaomiao -m 0750 "${DATA_DIR}/soak"
+install -o root -g root -m 0644 \
+  "${release_dir}/deploy/systemd/jiuli-soak-snapshot.service" \
+  /etc/systemd/system/jiuli-soak-snapshot.service
+install -o root -g root -m 0644 \
+  "${release_dir}/deploy/systemd/jiuli-soak-snapshot.timer" \
+  /etc/systemd/system/jiuli-soak-snapshot.timer
 systemctl daemon-reload
-systemd-analyze verify /etc/systemd/system/jiuli-core.service
+systemd-analyze verify \
+  /etc/systemd/system/jiuli-core.service \
+  /etc/systemd/system/jiuli-soak-snapshot.service \
+  /etc/systemd/system/jiuli-soak-snapshot.timer
 systemctl enable jiuli-core.service
+systemctl enable --now jiuli-soak-snapshot.timer
 
 echo "JiuLi Core installed at ${CURRENT_DIR}; workers remain disabled for staging"

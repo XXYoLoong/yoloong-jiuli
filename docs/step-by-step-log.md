@@ -65,3 +65,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: Strict HTTPS serves the new Core on port `3200`; the PersonalWeChat page lists the formal canary and renders the live, authenticated WeChat desktop inside the same-origin iframe. Viewer access is token-gated, browser detach does not control Runtime, and the Miaomiao vhost remains available. Manual-send API execution reaches the serialized native action path and records an outbound action.
 - Decision or adjustment: The canary account currently has no ordinary sendable contact (only the Tencent News subscription), so UI action execution was proven but end-recipient delivery was not claimed. The old deployment will not be deleted before the PDR's real receive, group @, 500-send, and 24/72-hour soak gates.
 - Next step: Freeze an immutable release containing the live fixes, rotate the viewer credential, run full local and production health checks, then begin measured soak rather than deleting the rollback source early.
+
+### 2026-08-24 Round 11
+- Current action: Added a read-only five-minute soak recorder for the cutover environment and prepared it as a hardened systemd timer.
+- Key result: Each durable JSONL snapshot records the immutable release, new and legacy Core health, SQL integrity, formal Desktop/Bridge unit PID and restart counters, PersonalWeChat desired/observed state, heartbeat data, and durable event count. A separate atomic `latest.json` supports immediate inspection.
+- Decision or adjustment: Bridge semantic-source warnings remain explicit evidence rather than being converted into false success. The recorder never starts, stops, or restarts either runtime, and the legacy deployment remains in place until the PDR migration gates and soak duration pass.
+- Next step: Deploy the timer with the next immutable release, confirm the first production snapshot, and use the accumulated record for the 24/72-hour gate.
