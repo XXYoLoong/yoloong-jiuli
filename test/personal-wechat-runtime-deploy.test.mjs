@@ -114,6 +114,7 @@ test('native sender verifies visible conversation selection before typing', asyn
   const selector = await readFile(join(root, 'scripts', 'wechat-atspi', 'click_visible_chat.py'), 'utf8')
   assert.match(sender, /click_visible_chat\.py/)
   assert.match(sender, /VISUAL_SELECTED=1/)
+  assert.match(sender, /best_area/)
   assert.match(selector, /selected title mismatch/)
   assert.match(selector, /tesseract/)
   assert.match(selector, /xdotool.*click/)

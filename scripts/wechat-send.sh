@@ -108,8 +108,17 @@ if [ "$VISUAL_SELECTED" -eq 0 ] && [ -f "$ATSPI_SEND" ] && [ -n "$SEND_NAME" ]; 
 fi
 
 resolve_wechat_window() {
-  local wid=""
-  wid="$(xdotool search --onlyvisible --class wechat 2>/dev/null | head -1 || true)"
+  local wid="" candidate="" area=0 best_area=0
+  while IFS= read -r candidate; do
+    [ -n "$candidate" ] || continue
+    if eval "$(xdotool getwindowgeometry --shell "$candidate" 2>/dev/null || true)"; then
+      area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
+      if [ "$area" -gt "$best_area" ] && [ "${WIDTH:-0}" -ge 600 ] && [ "${HEIGHT:-0}" -ge 500 ]; then
+        wid="$candidate"
+        best_area="$area"
+      fi
+    fi
+  done < <(xdotool search --onlyvisible --class wechat 2>/dev/null || true)
   if [ -z "$wid" ]; then
     wid="$(xdotool search --class wechat 2>/dev/null | head -1 || true)"
   fi

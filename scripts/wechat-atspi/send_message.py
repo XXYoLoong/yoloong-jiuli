@@ -45,13 +45,30 @@ def display_env() -> dict:
 
 def wechat_window_id(env: dict | None = None) -> str:
     env = env or display_env()
-    wid = subprocess.check_output(
+    window_ids = subprocess.check_output(
         ["xdotool", "search", "--class", "wechat"],
         env=env,
         text=True,
         timeout=10,
-    ).strip().split("\n")[0]
-    return wid
+    ).strip().splitlines()
+    candidates: list[tuple[int, str]] = []
+    for wid in window_ids:
+        try:
+            output = subprocess.check_output(
+                ["xdotool", "getwindowgeometry", "--shell", wid],
+                env=env,
+                text=True,
+                timeout=5,
+            )
+            values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+            width, height = int(values.get("WIDTH", "0")), int(values.get("HEIGHT", "0"))
+            if width >= 600 and height >= 500:
+                candidates.append((width * height, wid))
+        except (subprocess.SubprocessError, ValueError):
+            continue
+    if not candidates:
+        return window_ids[0] if window_ids else ""
+    return max(candidates)[1]
 
 
 def run_xdotool(args: list[str], *, check: bool = True) -> bool:
