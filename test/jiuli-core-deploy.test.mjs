@@ -17,6 +17,7 @@ test('JiuLi Core deploy remains isolated during staging', async () => {
   assert.match(install, /set_env MIAOMIAO_DISABLE_WORKERS true/)
   assert.match(install, /set_env PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''/)
   assert.match(install, /SHASUMS256\.txt/)
+  assert.match(install, /apt-get install -y --no-install-recommends sqlite3/)
   assert.match(install, /sqlite3 .*\.backup/)
   assert.doesNotMatch(install, /systemctl start jiuli-core/)
   assert.doesNotMatch(install, /systemctl restart miaomiao-core/)

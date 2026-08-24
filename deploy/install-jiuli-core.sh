@@ -20,6 +20,11 @@ NODE_LINK='/opt/node-v24'
 release_dir="$(readlink -f "$CURRENT_DIR")"
 [[ "$release_dir" == "${RELEASE_ROOT}/releases/"* ]] || { echo 'current symlink leaves release root' >&2; exit 1; }
 
+if ! command -v sqlite3 >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y --no-install-recommends sqlite3
+fi
+
 if [[ ! -x "${NODE_DIR}/bin/node" ]]; then
   work_dir="$(mktemp -d)"
   trap 'rm -rf -- "$work_dir"' EXIT
