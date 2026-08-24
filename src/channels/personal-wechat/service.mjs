@@ -557,6 +557,9 @@ export class PersonalWechatService {
       for (const account of candidates) {
         try {
           await this.runtimeController.ensureRunning(account.id)
+          // V2 systemd owns the Desktop/Bridge lifetime, while Core still owns
+          // durable event consumption and Agent routing for every active account.
+          this.observer.start(account.id)
         } catch (error) {
           this.logger.warn('personal_wechat_v2_resume_failed', {
             accountId: account.id,

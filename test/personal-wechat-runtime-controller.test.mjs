@@ -178,6 +178,7 @@ test('V2 startup resumes only allowlisted online accounts with desiredState runn
     pwx_offline: { desiredState: 'running' },
   }
   const resumed = []
+  const observed = []
   const runtimeController = {
     enabled: true,
     isEnabled: (accountId) => accountId === 'pwx_run' || accountId === 'pwx_stopped' || accountId === 'pwx_offline',
@@ -189,7 +190,7 @@ test('V2 startup resumes only allowlisted online accounts with desiredState runn
       getPersonalWechatRuntimeState: (accountId) => states[accountId],
     },
     instanceManager: {},
-    observer: { start() {}, stop() {} },
+    observer: { start(accountId) { observed.push(accountId) }, stop() {} },
     remoteView: {},
     runtimeController,
     logger: quietLogger,
@@ -197,6 +198,7 @@ test('V2 startup resumes only allowlisted online accounts with desiredState runn
 
   await service.resumeOnlineAccounts()
   assert.deepEqual(resumed, ['pwx_run'])
+  assert.deepEqual(observed, ['pwx_run'])
 })
 
 test('V2 account list builds Xpra remoteView from persisted state without probing or starting runtime', async () => {

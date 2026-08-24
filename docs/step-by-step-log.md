@@ -89,3 +89,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: With `--force-renderer-accessibility`, the running WeChat process disappeared entirely from the AT-SPI registry instead of exposing chat children. The experiment was therefore rejected rather than being carried forward as an unverified fix.
 - Decision or adjustment: Restore the previously verified launch command and keep the Bridge warning honest. Further receive work must use evidence-backed targeted scanning or a clearly bounded fallback, not this renderer flag.
 - Next step: Deploy the permission fix plus flag rollback, prove the authenticated desktop and prior AT-SPI shell are restored, and continue from that stable runtime.
+
+### 2026-08-24 Round 15
+- Current action: Reopened the real WeChat login, confirmed the saved account, and inspected the actual unread private and group-mention conversations.
+- Key result: The live UI contains a private `游龙: 你好` message and a `YoLoong` group message from `游龙` mentioning `@LI`. Both were durably appended as UI-verified events, but Core did not consume them.
+- Decision or adjustment: The V2 startup path ensured systemd Runtime ownership and returned without starting Core's durable observer, while the Core installer also reset the V2 allowlist on every release. Start the observer after each allowlisted V2 Runtime is ensured, and preserve an existing deployment allowlist.
+- Next step: Deploy the fix, explicitly allowlist the formal canary, restart Core, and verify both messages traverse Agent routing and serialized native send.

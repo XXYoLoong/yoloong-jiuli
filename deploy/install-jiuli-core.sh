@@ -56,6 +56,11 @@ set_env() {
   rm -f -- "$temp"
 }
 
+set_env_if_missing() {
+  local key="$1" value="$2"
+  grep -q -E "^${key}=" "$ENV_FILE" || set_env "$key" "$value"
+}
+
 set_env HOST 127.0.0.1
 set_env PORT 3200
 set_env MIAOMIAO_DATA_DIR "$DATA_DIR"
@@ -65,7 +70,7 @@ set_env MIAOMIAO_AUTO_MIGRATE true
 set_env MIAOMIAO_DISABLE_WORKERS true
 set_env PERSONAL_WECHAT_MODE native
 set_env PERSONAL_WECHAT_RUNTIME_V2 true
-set_env PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''
+set_env_if_missing PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''
 set_env PERSONAL_WECHAT_REMOTE_TRANSPORT xpra
 set_env PERSONAL_WECHAT_RUNTIME_HELPER /usr/local/sbin/jiuli-pwx-runtime-ctl
 set_env PERSONAL_WECHAT_PROFILE_ROOT /var/lib/miaomiao-core/personal-wechat-v2/profiles
