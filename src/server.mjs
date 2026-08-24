@@ -414,6 +414,9 @@ if (process.argv[1] && basename(process.argv[1]) === 'server.mjs') {
   server.listen(port, host, () => runtime.logger.info('service_started', { host, port }))
   const shutdown = () => {
     runtime.shutdown?.()
+    const forceExit = setTimeout(() => process.exit(0), 5_000)
+    forceExit.unref()
+    server.closeAllConnections?.()
     server.close(() => process.exit(0))
   }
   process.on('SIGTERM', shutdown)

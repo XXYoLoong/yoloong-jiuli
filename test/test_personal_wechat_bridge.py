@@ -47,7 +47,7 @@ def build_fixture(root: Path, generation: int = 7):
           id TEXT PRIMARY KEY, desktop_instance_id TEXT
         );
         CREATE TABLE wechat_personal_runtime_state (
-          account_id TEXT PRIMARY KEY, bridge_state TEXT,
+          account_id TEXT PRIMARY KEY, bridge_state TEXT, runtime_state TEXT,
           last_heartbeat_at INTEGER, last_error TEXT,
           runtime_generation INTEGER, updated_at INTEGER
         );
@@ -55,8 +55,8 @@ def build_fixture(root: Path, generation: int = 7):
     connection.execute("INSERT INTO desktop_instances VALUES (?, ?)", ("desk_1", str(profile)))
     connection.execute("INSERT INTO wechat_personal_accounts VALUES (?, ?)", (account, "desk_1"))
     connection.execute(
-        "INSERT INTO wechat_personal_runtime_state VALUES (?, ?, NULL, NULL, ?, 0)",
-        (account, "starting", generation),
+        "INSERT INTO wechat_personal_runtime_state VALUES (?, ?, ?, NULL, NULL, ?, 0)",
+        (account, "starting", "starting", generation),
     )
     connection.commit()
     connection.close()
@@ -86,9 +86,10 @@ class ConfigAndFencingTests(unittest.TestCase):
             connection = sqlite3.connect(database)
             self.assertEqual(
                 connection.execute(
-                    "SELECT bridge_state FROM wechat_personal_runtime_state WHERE account_id = ?", (account,)
-                ).fetchone()[0],
-                "healthy",
+                    "SELECT bridge_state, runtime_state FROM wechat_personal_runtime_state WHERE account_id = ?",
+                    (account,),
+                ).fetchone(),
+                ("healthy", "running"),
             )
             connection.execute(
                 "UPDATE wechat_personal_runtime_state SET runtime_generation = runtime_generation + 1 WHERE account_id = ?",

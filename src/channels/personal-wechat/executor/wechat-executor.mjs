@@ -26,10 +26,10 @@ export class WechatExecutor {
     if (!account) throw new AppError('个人微信账号不存在', 404, 'personal_account_not_found')
     const action = personalSendActionFromChannelResponse(channelMessage, channelResponse)
     const queue = this.getQueue(account.desktopInstanceId)
-    return queue.enqueue(() => this.executeAction(account.desktopInstanceId, action))
+    return queue.enqueue(() => this.executeAction(account.desktopInstanceId, action, account.id))
   }
 
-  async executeAction(instanceId, action) {
+  async executeAction(instanceId, action, accountId = '') {
     const instance = this.instanceManager.getInstance(instanceId)
     if (!instance || instance.status !== 'running') {
       throw new AppError('Desktop 未运行', 400, 'desktop_not_running')
@@ -52,7 +52,12 @@ export class WechatExecutor {
       const { execFile } = await import('node:child_process')
       const { promisify } = await import('node:util')
       const execFileAsync = promisify(execFile)
-      const display = instance.displayId || ':90'
+      const runtimeState = accountId
+        ? this.store.getPersonalWechatRuntimeState?.(accountId)
+        : null
+      const display = Number.isInteger(runtimeState?.displayId)
+        ? `:${runtimeState.displayId}`
+        : (instance.displayId || ':90')
       const profile = instance.profilePath || ''
       await execFileAsync('bash', [
         sendScript,
@@ -71,6 +76,8 @@ export class WechatExecutor {
           PWX_TO_NAME: action.toUserName || '',
           PWX_TEXT: action.text,
         }),
+        timeout: 30_000,
+        killSignal: 'SIGKILL',
       })
       this.logger.info('personal_wechat_native_sent', { instanceId, conversationId: action.conversationId })
       const log = Array.isArray(instance.nativeOutboundLog) ? [...instance.nativeOutboundLog] : []
@@ -111,6 +118,6 @@ export class WechatExecutor {
       throw new AppError('conversationId / toUserId 无效', 400, 'invalid_send_target')
     }
     const queue = this.getQueue(account.desktopInstanceId)
-    return queue.enqueue(() => this.executeAction(account.desktopInstanceId, action))
+    return queue.enqueue(() => this.executeAction(account.desktopInstanceId, action, account.id))
   }
 }

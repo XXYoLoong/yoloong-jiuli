@@ -4,7 +4,7 @@ umask 077
 
 [ "$(id -u)" -eq 0 ] || { echo 'must run as root' >&2; exit 77; }
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 RELEASE_ROOT=/opt/yoloong/jiuli/core/current
 RELEASE_ROOT_REAL="$(readlink -f "$RELEASE_ROOT")"
 RUNTIME_SOURCE="$RELEASE_ROOT/deploy/runtime"

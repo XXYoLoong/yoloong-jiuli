@@ -124,9 +124,14 @@ function filteredResponseHeaders(headers, route) {
   const next = {}
   for (const [key, value] of Object.entries(headers)) {
     const lower = key.toLowerCase()
-    if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-length' || lower === 'set-cookie') continue
+    if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-length' || lower === 'set-cookie'
+      || lower === 'x-frame-options' || lower === 'content-security-policy') continue
     next[key] = value
   }
+  const upstreamPolicy = String(headers['content-security-policy'] || '')
+  next['content-security-policy'] = /frame-ancestors\s+[^;]+;?/i.test(upstreamPolicy)
+    ? upstreamPolicy.replace(/frame-ancestors\s+[^;]+;?/i, "frame-ancestors 'self';")
+    : `${upstreamPolicy}${upstreamPolicy && !upstreamPolicy.endsWith(';') ? ';' : ''} frame-ancestors 'self';`.trim()
   const location = headers.location
   if (typeof location === 'string' && location.startsWith('/')) {
     next.location = `${route.prefix}${location}`

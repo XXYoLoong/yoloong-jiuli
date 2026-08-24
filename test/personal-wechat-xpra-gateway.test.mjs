@@ -99,6 +99,8 @@ test('Xpra same-origin gateway proxies HTTP/HTML and enforces token plus SQL por
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Set-Cookie': 'xpra_session=abc; Path=/',
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
       })
       response.end('<html><head><title>Xpra</title></head><body><a href="/Info">Info</a><script src="js/client.js"></script></body></html>')
       return
@@ -130,6 +132,8 @@ test('Xpra same-origin gateway proxies HTTP/HTML and enforces token plus SQL por
   assert.match(setCookie, /jiuli_pwx_viewer=viewer-secret/)
   assert.match(setCookie, new RegExp(`Path=${prefix}/`))
   assert.match(setCookie, /xpra_session=abc/)
+  assert.equal(initial.headers.get('x-frame-options'), null)
+  assert.match(initial.headers.get('content-security-policy'), /frame-ancestors 'self'/)
   assert.deepEqual(upstreamRequests[0], { url: '/', host: `127.0.0.1:${xpraPort}` })
 
   const viewerCookie = setCookie.split(',').find((value) => value.includes('jiuli_pwx_viewer'))

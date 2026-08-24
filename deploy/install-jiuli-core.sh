@@ -69,6 +69,7 @@ set_env PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''
 set_env PERSONAL_WECHAT_REMOTE_TRANSPORT xpra
 set_env PERSONAL_WECHAT_RUNTIME_HELPER /usr/local/sbin/jiuli-pwx-runtime-ctl
 set_env PERSONAL_WECHAT_PROFILE_ROOT /var/lib/miaomiao-core/personal-wechat-v2/profiles
+set_env PERSONAL_WECHAT_SEND_SCRIPT /opt/yoloong/jiuli/core/current/scripts/wechat-send.sh
 
 if [[ ! -f "${DATA_DIR}/platform.db" ]]; then
   sqlite3 /var/lib/miaomiao-core/platform.db ".backup '${DATA_DIR}/platform.db'"

@@ -247,10 +247,12 @@ class RuntimeStateStore:
             result = connection.execute(
                 """
                 UPDATE wechat_personal_runtime_state
-                SET bridge_state = ?, last_heartbeat_at = ?, last_error = ?, updated_at = ?
+                SET bridge_state = ?,
+                    runtime_state = CASE WHEN ? = 'healthy' THEN 'running' ELSE runtime_state END,
+                    last_heartbeat_at = ?, last_error = ?, updated_at = ?
                 WHERE account_id = ? AND runtime_generation = ?
                 """,
-                (state, now, error, now, self.account_id, self.generation),
+                (state, state, now, error, now, self.account_id, self.generation),
             )
             connection.commit()
             if result.rowcount != 1:

@@ -21,7 +21,7 @@ export function parseSessionEnvFile(profilePath = '') {
 export function buildWechatDesktopEnv(instance, extra = {}) {
   const display = instance?.displayId || ':90'
   const profile = instance?.profilePath || ''
-  const home = process.env.WECHAT_HOME || '/var/lib/miaomiao-core'
+  const home = profile || process.env.WECHAT_HOME || '/var/lib/miaomiao-core'
   const session = parseSessionEnvFile(profile)
   return {
     ...process.env,
@@ -29,6 +29,7 @@ export function buildWechatDesktopEnv(instance, extra = {}) {
     DISPLAY: display,
     HOME: home,
     WECHAT_HOME: home,
+    XAUTHORITY: profile ? join(profile, '.Xauthority') : (process.env.XAUTHORITY || ''),
     PWX_PROFILE: profile,
     ...extra,
   }
