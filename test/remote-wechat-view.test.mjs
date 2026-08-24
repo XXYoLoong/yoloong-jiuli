@@ -233,3 +233,9 @@ test('reconnect and route destroy contain no runtime or logout side effects', ()
   assert.match(destroyBody, /pwxRemoteView\?\.detach\(\)/)
   assert.doesNotMatch(destroyBody, /fetchJson|login\/resume|logout|runtime\/(?:start|stop|restart)/)
 })
+
+test('Xpra iframe load is treated as a connected same-origin view', async () => {
+  const source = await readFile(new URL('../public/js/ui-platform.js', import.meta.url), 'utf8')
+  assert.match(source, /activeFrame\.addEventListener\('load'/)
+  assert.match(source, /setState\('connected'\)/)
+})

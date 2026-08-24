@@ -356,6 +356,18 @@ function collectAgentForm(agent) {
       }, 25_000)
     }
 
+    function watchFrameLoad() {
+      const activeFrame = frame()
+      if (!activeFrame?.addEventListener) return
+      activeFrame.addEventListener('load', () => {
+        connected = true
+        clearTimers()
+        setConnectionOverlay(false)
+        setState('connected')
+        applyInteraction()
+      }, { once: true })
+    }
+
     function attach(nextDescriptor, options = {}) {
       if (!nextDescriptor?.url) {
         detach()
@@ -379,6 +391,7 @@ function collectAgentForm(agent) {
         root.innerHTML = buildMarkup(descriptor)
         stableKey = nextKey
         if (descriptor.transport !== 'mock') {
+          watchFrameLoad()
           scheduleConnectWatch()
           setState('connecting')
         } else {
