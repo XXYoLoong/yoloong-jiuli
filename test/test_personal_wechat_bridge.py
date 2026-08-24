@@ -164,6 +164,43 @@ class OcrFallbackTests(unittest.TestCase):
         self.assertEqual(candidate["sender_name"], "游龙")
         self.assertEqual(candidate["content"], "@LI 在吗")
         self.assertTrue(candidate["mentioned_me"])
+        self.assertRegex(candidate["sender_id"], r"^wx_ocr_[0-9a-f]{16}$")
+
+        event = bridge.canonical_event("pwx_test-1", candidate)
+        self.assertEqual(event["conversationType"], "group")
+        self.assertEqual(event["conversationId"], "YoLoong")
+        self.assertEqual(event["senderName"], "游龙")
+        self.assertEqual(event["text"], "@LI 在吗")
+        self.assertTrue(event["mentioned"])
+
+    def test_group_mention_survives_split_clock_and_missing_ocr_brackets(self):
+        name, preview, clock = bridge._parse_ocr_chat_row(
+            "YoLoong\n15:22\nYou were mentioned 游龙：@LI 在吗\n"
+        )
+        self.assertEqual((name, preview, clock), ("YoLoong", "You were mentioned 游龙：@LI 在吗", "15:22"))
+        candidate = bridge._candidate_from_ocr_row(name, preview, clock)
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["conversation_name"], "YoLoong")
+        self.assertEqual(candidate["conversation_type"], "group")
+        self.assertEqual(candidate["sender_name"], "游龙")
+        self.assertEqual(candidate["content"], "@LI 在吗")
+        self.assertTrue(candidate["mentioned_me"])
+
+    def test_group_without_mention_is_not_marked_for_mention_only_reply(self):
+        candidate = bridge._candidate_from_ocr_row("yoloong", "游龙: 普通群消息", "15:24")
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["conversation_id"], "YoLoong")
+        self.assertEqual(candidate["conversation_type"], "group")
+        self.assertFalse(candidate["mentioned_me"])
+
+    def test_group_marker_only_still_routes_a_safe_mention_event(self):
+        candidate = bridge._candidate_from_ocr_row("YoLoong", "[You were mentioned]", "15:44")
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["conversation_id"], "YoLoong")
+        self.assertEqual(candidate["conversation_type"], "group")
+        self.assertEqual(candidate["content"], "@我（群聊提及）")
+        self.assertTrue(candidate["mentioned_me"])
+        self.assertRegex(candidate["sender_id"], r"^wx_ocr_[0-9a-f]{16}$")
 
     def test_unknown_conversation_is_never_promoted_to_reply_event(self):
         self.assertIsNone(bridge._candidate_from_ocr_row("未知群聊", "张三: 你好", "15:23"))

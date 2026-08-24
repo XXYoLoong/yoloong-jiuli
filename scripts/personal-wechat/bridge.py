@@ -473,9 +473,15 @@ class AtspiScanner:
 
 
 OCR_ALLOWED_CONVERSATIONS = {
-    "游龙": "private",
-    "yoloong": "group",
+    "游龙": ("游龙", "private"),
+    "yoloong": ("YoLoong", "group"),
 }
+OCR_CLOCK_AT_END_RE = re.compile(r"(?<!\d)((?:[01]?\d|2[0-3]):[0-5]\d)\s*$")
+OCR_MENTION_PREFIX_RE = re.compile(
+    r"^\s*(?:[\[【(]\s*)?(?:you\s+were\s+mentioned|有人\s*@\s*我)"
+    r"(?:\s*[\]】)])?\s*(?:[-:：]\s*)?",
+    re.I,
+)
 
 
 def _parse_ocr_chat_row(text: str) -> tuple[str, str, str]:
@@ -483,16 +489,17 @@ def _parse_ocr_chat_row(text: str) -> tuple[str, str, str]:
     lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines() if line.strip()]
     if not lines:
         return "", "", ""
-    header_index = next(
-        (index for index, line in enumerate(lines) if re.search(r"(?:^|\s)(?:[01]?\d|2[0-3]):[0-5]\d\s*$", line)),
-        0,
-    )
+    header_index = next((index for index, line in enumerate(lines) if OCR_CLOCK_AT_END_RE.search(line)), 0)
     header = lines[header_index]
     clock = ""
-    match = re.search(r"(?:^|\s)((?:[01]?\d|2[0-3]):[0-5]\d)\s*$", header)
+    match = OCR_CLOCK_AT_END_RE.search(header)
     if match:
         clock = match.group(1)
         header = header[:match.start()].strip()
+        # Tesseract can split the right-aligned clock from the conversation
+        # title even though both are in the same visual header row.
+        if not header and header_index > 0:
+            header = lines[header_index - 1]
     name = header.strip(" ·•|")
     preview = " ".join(lines[header_index + 1:]).strip()
     return name, preview, clock
@@ -501,12 +508,14 @@ def _parse_ocr_chat_row(text: str) -> tuple[str, str, str]:
 def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dict[str, Any]]:
     name = re.sub(r"\s+", " ", name).strip()
     preview = re.sub(r"\s+", " ", preview).strip()
-    conversation_kind = OCR_ALLOWED_CONVERSATIONS.get(name.casefold())
-    if not name or not preview or not clock or conversation_kind is None:
+    conversation = OCR_ALLOWED_CONVERSATIONS.get(name.casefold())
+    if not name or not preview or not clock or conversation is None:
         return None
+    canonical_name, conversation_kind = conversation
 
-    mention_marker = bool(re.search(r"\[(?:you were mentioned|有人@我)\]|有人@我", preview, re.I))
-    content = re.sub(r"^\[(?:you were mentioned|有人@我)\]\s*", "", preview, flags=re.I).strip()
+    marker_match = OCR_MENTION_PREFIX_RE.match(preview)
+    mention_marker = marker_match is not None
+    content = preview[marker_match.end():].strip() if marker_match else preview
     known_group = conversation_kind == "group"
     sender_name = name
     sender_match = re.match(r"^([^:：]{1,40})[:：]\s*(.+)$", content)
@@ -515,19 +524,33 @@ def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dic
         content = sender_match.group(2).strip()
     mentioned = mention_marker or bool(re.search(r"@\s*(?:li|九璃喵|游龙喵)", content, re.I))
     is_group = known_group or mention_marker
+    if not content and mention_marker:
+        # Linux WeChat deliberately replaces the chat-list preview with this
+        # marker, so the receive chain must still route the mention event.
+        content = "@我（群聊提及）"
     if not content:
         return None
-    conversation_id = name if is_group else f"conv_ocr_{hashlib.sha1(name.encode('utf-8')).hexdigest()[:16]}"
+    conversation_id = canonical_name if is_group else f"conv_ocr_{hashlib.sha1(canonical_name.encode('utf-8')).hexdigest()[:16]}"
+    source_identity = "\x1f".join((
+        "ocr-chat-list-v3",
+        canonical_name.casefold(),
+        sender_name.casefold(),
+        content,
+        clock,
+    ))
     return {
         "conversation_id": conversation_id,
-        "conversation_name": name,
+        "conversation_name": canonical_name,
         "conversation_type": "group" if is_group else "private",
+        # The Core contract requires a non-empty reply identity. This ID is
+        # explicitly OCR-scoped and deterministic; the visible name remains
+        # the native send target.
         "sender_id": f"wx_ocr_{hashlib.sha1(sender_name.encode('utf-8')).hexdigest()[:16]}",
         "sender_name": sender_name,
         "content": content,
         "mentioned_me": mentioned,
         "source": ["ocr_chat_list"],
-        "source_event_id": f"ocr-chat-list-v2\x1f{name}\x1f{preview}\x1f{clock}",
+        "source_event_id": source_identity,
     }
 
 
@@ -537,7 +560,7 @@ class OcrChatListScanner:
     def __init__(self, profile: Path) -> None:
         self.work_dir = profile / "bridge" / "ocr"
         self.work_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.emitted_rows: dict[str, tuple[str, str]] = {}
+        self.emitted_rows: dict[str, str] = {}
 
     @staticmethod
     def _largest_wechat_window() -> tuple[int, int, int, int, int]:
@@ -656,10 +679,11 @@ class OcrChatListScanner:
                         continue
                     name, preview, clock = _parse_ocr_chat_row("\n".join(ocr_parts))
                     candidate = _candidate_from_ocr_row(name, preview, clock)
-                    signature = (preview, clock)
-                    if candidate is not None and self.emitted_rows.get(name) != signature:
+                    signature = candidate.get("source_event_id") if candidate is not None else None
+                    dedupe_key = candidate.get("conversation_id") if candidate is not None else None
+                    if candidate is not None and self.emitted_rows.get(dedupe_key) != signature:
                         candidates.append(candidate)
-                        self.emitted_rows[name] = signature
+                        self.emitted_rows[dedupe_key] = signature
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise SourceUnavailable(f"OCR chat-list scan failed: {exc}") from exc
         return candidates
