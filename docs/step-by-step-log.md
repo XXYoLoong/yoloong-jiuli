@@ -101,3 +101,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: Core now records the real `游龙: 你好` event, but the reply worker waits on the AT-SPI-only semantic readiness probe even though SQL reports an authenticated/running V2 Runtime and the WeChat process is present on the bound display.
 - Decision or adjustment: For allowlisted V2 accounts, accept the conjunction of desired/running/authenticated observed state, a running Desktop instance, and an actual WeChat process on the bound display as the reply readiness gate. AT-SPI remains the preferred semantic source but no longer blocks sending after a separately verified observation.
 - Next step: Deploy the bounded readiness fix, requeue the two UI-verified events with new IDs, and capture the real private and group replies.
+
+### 2026-08-24 Round 17
+- Current action: Requeued the real messages under the bounded V2 readiness release and inspected the next live failure instead of broadening the fallback.
+- Key result: The legacy Desktop row still reports display `:90`, while the authoritative V2 runtime state and live WeChat process use `:200`. Core also retained the legacy one-shot observer script from the copied environment, causing an irrelevant AT-SPI bus failure on `:90` before reading Bridge JSONL.
+- Decision or adjustment: V2 reply readiness must use the runtime state's display ID, not the historical Desktop row. The Core observer consumes the formal Bridge JSONL directly and must not spawn the legacy observer script in V2 production.
+- Next step: Deploy the display-source correction, disable legacy observer spawning, requeue both events, and verify the native replies in the actual UI.

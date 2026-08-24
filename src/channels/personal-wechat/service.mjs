@@ -359,7 +359,8 @@ export class PersonalWechatService {
       || state?.wechatState !== 'authenticated') return false
     const instance = this.instanceManager.getInstance(account.desktopInstanceId)
     if (!instance || instance.status !== 'running') return false
-    return this.isWechatOnDisplay(instance.displayId)
+    const display = Number.isInteger(state.displayId) ? `:${state.displayId}` : instance.displayId
+    return this.isWechatOnDisplay(display)
   }
 
   async isWechatOnDisplay(displayId) {

@@ -334,3 +334,28 @@ test('worker accepts authenticated V2 runtime readiness without AT-SPI semantics
   assert.equal(await worker.ensureWechatReadyForReply({ id: 'pwx_v2' }), true)
   assert.equal(semanticChecks, 0)
 })
+
+test('V2 reply readiness uses SQL runtime display instead of legacy desktop display', async () => {
+  const displays = []
+  const service = new PersonalWechatService({
+    store: {
+      getPersonalWechatRuntimeState: () => ({
+        desiredState: 'running', runtimeState: 'running', wechatState: 'authenticated', displayId: 200,
+      }),
+    },
+    instanceManager: {
+      getInstance: () => ({ status: 'running', displayId: ':90' }),
+    },
+    observer: { start() {}, stop() {} },
+    remoteView: {},
+    runtimeController: { enabled: true },
+    logger: quietLogger,
+  })
+  service.isWechatOnDisplay = async (display) => {
+    displays.push(display)
+    return true
+  }
+
+  assert.equal(await service.isV2RuntimeReadyForReply({ id: 'pwx_v2', desktopInstanceId: 'desk_v2' }), true)
+  assert.deepEqual(displays, [':200'])
+})
