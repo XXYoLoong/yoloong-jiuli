@@ -78,6 +78,15 @@ export class PersonalWechatService {
     const accounts = this.store.listPersonalWechatAccounts()
       .filter((item) => item.loginStatus === 'online' || item.loginStatus === 'login_required')
     for (const account of accounts) {
+      if (this.runtimeController?.enabled && this.runtimeController.isEnabled(account.id)) {
+        const state = this.store.getPersonalWechatRuntimeState?.(account.id)
+        if (account.loginStatus === 'online'
+          && state?.desiredState === 'running'
+          && state?.runtimeState === 'running') {
+          this.observer.start(account.id)
+        }
+        continue
+      }
       if (account.loginStatus === 'login_required') {
         const instance = this.instanceManager.getInstance(account.desktopInstanceId)
         let healthy = instance && instance.status === 'running'

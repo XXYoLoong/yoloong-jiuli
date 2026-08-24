@@ -201,6 +201,30 @@ test('V2 startup resumes only allowlisted online accounts with desiredState runn
   assert.deepEqual(observed, ['pwx_run'])
 })
 
+test('V2 reconcile never invokes the legacy Desktop manager for an allowlisted account', async () => {
+  let legacyCalls = 0
+  let observerStarts = 0
+  const account = { id: 'pwx_run', loginStatus: 'online', desktopInstanceId: 'desk_old' }
+  const service = new PersonalWechatService({
+    store: {
+      listPersonalWechatAccounts: () => [account],
+      getPersonalWechatRuntimeState: () => ({ desiredState: 'running', runtimeState: 'running' }),
+    },
+    instanceManager: {
+      getInstance() { legacyCalls += 1; return null },
+      isInstanceHealthy() { legacyCalls += 1; return false },
+    },
+    observer: { start() { observerStarts += 1 }, stop() {} },
+    remoteView: {},
+    runtimeController: { enabled: true, isEnabled: () => true },
+    logger: quietLogger,
+  })
+
+  await service.reconcileAccounts()
+  assert.equal(legacyCalls, 0)
+  assert.equal(observerStarts, 1)
+})
+
 test('V2 account list builds Xpra remoteView from persisted state without probing or starting runtime', async () => {
   const { controller, store, accounts, calls } = controllerHarness()
   store.listPersonalWechatAccounts = () => [accounts.pwx_1, accounts.pwx_2]

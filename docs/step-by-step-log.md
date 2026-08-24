@@ -107,3 +107,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: The legacy Desktop row still reports display `:90`, while the authoritative V2 runtime state and live WeChat process use `:200`. Core also retained the legacy one-shot observer script from the copied environment, causing an irrelevant AT-SPI bus failure on `:90` before reading Bridge JSONL.
 - Decision or adjustment: V2 reply readiness must use the runtime state's display ID, not the historical Desktop row. The Core observer consumes the formal Bridge JSONL directly and must not spawn the legacy observer script in V2 production.
 - Next step: Deploy the display-source correction, disable legacy observer spawning, requeue both events, and verify the native replies in the actual UI.
+
+### 2026-08-24 Round 18
+- Current action: Deployed authoritative display readiness and inspected why the real WeChat process subsequently disappeared.
+- Key result: The UI-triggered account reconcile path still treated the allowlisted V2 account as a legacy Desktop and attempted to launch a second WeChat on historical display `:90` against the same Profile. Those duplicate launches aborted and destabilized the formal `:200` session.
+- Decision or adjustment: Every allowlisted V2 account must bypass legacy Desktop reconcile completely. Reconcile may attach Core's observer to an already-running V2 state, but it cannot probe, launch, revive, or stop the legacy Desktop instance.
+- Next step: Deploy the reconcile isolation fix, restore the formal session once, and rerun the real replies without any competing launcher.
