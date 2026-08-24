@@ -71,3 +71,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Key result: Each durable JSONL snapshot records the immutable release, new and legacy Core health, SQL integrity, formal Desktop/Bridge unit PID and restart counters, PersonalWeChat desired/observed state, heartbeat data, and durable event count. A separate atomic `latest.json` supports immediate inspection.
 - Decision or adjustment: Bridge semantic-source warnings remain explicit evidence rather than being converted into false success. The recorder never starts, stops, or restarts either runtime, and the legacy deployment remains in place until the PDR migration gates and soak duration pass.
 - Next step: Deploy the timer with the next immutable release, confirm the first production snapshot, and use the accumulated record for the 24/72-hour gate.
+
+### 2026-08-24 Round 12
+- Current action: Deployed the five-minute soak timer and enabled renderer accessibility for the next formal WeChat restart.
+- Key result: The first settled production snapshot reports SQL integrity `ok`, healthy local/legacy/public HTTP, authenticated WeChat, and zero restarts for the new Core and formal Desktop/Bridge. It truthfully retains the Bridge semantic-tree warning.
+- Decision or adjustment: Add Chromium/Electron's renderer accessibility switch to the existing isolated launch command as a reversible compatibility adjustment, then judge it only by the live AT-SPI tree and Bridge result.
+- Next step: Publish the compatibility release, restart only the canary Runtime, and inspect the actual semantic tree before changing any parser.

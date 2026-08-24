@@ -93,6 +93,7 @@ test('resolver, profile lock, helper, and sudoers enforce the command boundary',
   assert.match(desktop, /XDG_DATA_HOME/)
   assert.match(inner, /openbox --sm-disable/)
   assert.match(inner, /LIBGL_ALWAYS_SOFTWARE=1/)
+  assert.match(inner, /--force-renderer-accessibility/)
   assert.doesNotMatch(inner, /\bpkill\b|kill_other/)
   assert.match(helper, /\^\(start\|stop\|restart\)\$/)
   assert.match(helper, /\^pwx_\[A-Za-z0-9-\]\+\$/)
