@@ -98,6 +98,7 @@ test('resolver, profile lock, helper, and sudoers enforce the command boundary',
   assert.match(desktop, /XDG_CONFIG_HOME/)
   assert.match(desktop, /XDG_DATA_HOME/)
   assert.match(inner, /openbox --sm-disable/)
+  assert.match(inner, /xrandr --output screen --mode 1280x800/)
   assert.match(inner, /LIBGL_ALWAYS_SOFTWARE=1/)
   assert.doesNotMatch(inner, /--force-renderer-accessibility/)
   assert.doesNotMatch(inner, /\bpkill\b|kill_other/)

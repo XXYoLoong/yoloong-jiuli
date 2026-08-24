@@ -26,6 +26,18 @@ export LD_LIBRARY_PATH="${WECHAT_DIR}:${WECHAT_DIR}/RadiumWMPF/runtime:${LD_LIBR
 mkdir -p "$PWX_PROFILE/inbox" "$PWX_PROFILE/observer" "$PWX_PROFILE/bridge" \
   "$PWX_PROFILE/.xwechat/crashinfo" "$PWX_PROFILE/xwechat_files"
 
+# With Xpra display resizing disabled, Xdummy otherwise starts at its maximum
+# framebuffer. Pin the automation desktop before either the window manager or
+# WeChat computes its initial geometry.
+for _ in $(seq 1 40); do
+  if xrandr --output screen --mode 1280x800 >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.1
+done
+active_mode="$(xrandr --current 2>/dev/null | awk '/ connected / {print $3; exit}' | cut -d+ -f1)"
+[ "$active_mode" = '1280x800' ]
+
 openbox --sm-disable >>"$PWX_PROFILE/openbox.log" 2>&1 &
 
 # The outer profile flock is the sole same-profile concurrency authority.
