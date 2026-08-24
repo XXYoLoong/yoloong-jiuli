@@ -6,12 +6,13 @@ umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RELEASE_ROOT=/opt/yoloong/jiuli/core/current
+RELEASE_ROOT_REAL="$(readlink -f "$RELEASE_ROOT")"
 RUNTIME_SOURCE="$RELEASE_ROOT/deploy/runtime"
 SYSTEMD_SOURCE="$RELEASE_ROOT/deploy/systemd"
 CORE_SERVICE="${JIULI_CORE_SERVICE:-jiuli-core.service}"
 PROFILE_ROOT="${PERSONAL_WECHAT_PROFILE_ROOT:-/var/lib/miaomiao-core/personal-wechat-v2/profiles}"
 
-test "$SCRIPT_DIR" = "$RELEASE_ROOT/deploy" || {
+test "$SCRIPT_DIR" = "$RELEASE_ROOT_REAL/deploy" || {
   echo "installer must run from $RELEASE_ROOT/deploy" >&2
   exit 78
 }
