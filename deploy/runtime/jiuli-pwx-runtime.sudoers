@@ -1,0 +1,2 @@
+Defaults!/usr/local/sbin/jiuli-pwx-runtime-ctl env_reset, !set_home
+jiuli ALL=(root) NOPASSWD: /usr/local/sbin/jiuli-pwx-runtime-ctl

@@ -1,0 +1,25 @@
+[Unit]
+Description=JiuLi PersonalWeChat Bridge %i
+Requires=personal-wechat-desktop@%i.service
+After=personal-wechat-desktop@%i.service
+PartOf=personal-wechat-desktop@%i.service
+
+[Service]
+Type=simple
+User=jiuli
+Group=jiuli
+EnvironmentFile=-/etc/jiuli/core.env
+UMask=0077
+ExecStartPre=/opt/yoloong/jiuli/core/current/deploy/runtime/wait-session-env.sh %i
+ExecStart=/opt/yoloong/jiuli/core/current/deploy/runtime/runtime-bridge.sh %i
+Restart=on-failure
+RestartSec=2s
+TimeoutStartSec=75s
+TimeoutStopSec=15s
+KillMode=control-group
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

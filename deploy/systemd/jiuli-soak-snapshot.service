@@ -1,0 +1,17 @@
+[Unit]
+Description=Yoloong JiuLi V2 soak snapshot
+After=network-online.target jiuli-core.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=jiuli
+Group=jiuli
+WorkingDirectory=/opt/yoloong/jiuli/core/current
+EnvironmentFile=/etc/jiuli/core.env
+ExecStart=/opt/node-v24/bin/node /opt/yoloong/jiuli/core/current/scripts/soak-snapshot.mjs
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+PrivateTmp=true
+ReadWritePaths=/var/lib/jiuli-core/soak
