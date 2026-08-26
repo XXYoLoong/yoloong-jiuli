@@ -54,6 +54,10 @@ export class SqlDatabase {
   async open() {
     await mkdir(this.dataDir, { recursive: true })
     this.backend = await openSqlBackend(this.dbPath)
+    // The PersonalWeChat bridge writes short heartbeat transactions from a
+    // separate process. Let SQLite wait for that writer instead of turning a
+    // harmless overlap into an API-visible SQLITE_BUSY/ERR_SQLITE_ERROR.
+    this.backend.exec('PRAGMA busy_timeout = 5000;')
     this.backend.exec('PRAGMA foreign_keys = ON;')
     this.backend.exec('PRAGMA journal_mode = WAL;')
     return this

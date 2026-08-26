@@ -26,6 +26,15 @@ def load_session_env(path: str) -> None:
         key, value = raw.split("=", 1)
         if key in allowed and value and not any(char in value for char in "\r\n\x00`$;'\""):
             os.environ[key] = value
+    # Core probes the desktop from a different systemd service and therefore
+    # does not inherit the Xpra server's XAUTHORITY. The runtime session file
+    # deliberately exposes PROFILE, from which its private authority file is
+    # derived without accepting an arbitrary path from the environment file.
+    profile = os.environ.get("PROFILE")
+    if profile:
+        authority = Path(profile) / ".Xauthority"
+        if authority.is_file() and not authority.is_symlink():
+            os.environ["XAUTHORITY"] = str(authority)
 
 
 def run(args: list[str]) -> str:

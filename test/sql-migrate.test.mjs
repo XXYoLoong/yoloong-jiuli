@@ -36,6 +36,7 @@ test('migrate applies sqlite schema and imports platform.json', async () => {
 
   const db = new SqlDatabase({ dataDir })
   await db.open()
+  assert.equal(db.get('PRAGMA busy_timeout').timeout, 5000)
   assert.equal(db.get(
     'SELECT desired_state FROM wechat_personal_runtime_state WHERE account_id = ?',
     ['pwx_json_import'],
