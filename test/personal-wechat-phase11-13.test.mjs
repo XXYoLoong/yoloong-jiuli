@@ -222,6 +222,48 @@ test('AgentRouter resolves personal account agentId binding', async () => {
   await rm(dataDir, { recursive: true, force: true })
 })
 
+test('PersonalWeChat group history is scoped to the conversation across senders', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'miaomiao-pwx-group-session-'))
+  const platformStore = new PlatformStore(dataDir)
+  await platformStore.load()
+  const account = await platformStore.createPersonalWechatAccount({
+    profileId: 'profile_group',
+    desktopInstanceId: 'desk_group',
+    loginStatus: 'online',
+    displayName: '群会话测试',
+  })
+  const stateStore = new StateStore(dataDir)
+  await stateStore.load()
+  const { agentRouter } = buildAgentStack({
+    platformStore,
+    stateStore,
+    gateway: { async generate() { return { content: 'ok', model: 'deepseek-v4-pro' } } },
+  })
+
+  const first = await agentRouter.handle(channelMessageFromPersonalObserver({
+    messageId: 'group_sender_1',
+    conversationType: 'group',
+    conversationId: 'YoLoong',
+    senderId: 'wx_sender_1',
+    senderName: '成员一',
+    text: '@Ll 第一条',
+    mentioned: true,
+  }, account.id))
+  const second = await agentRouter.handle(channelMessageFromPersonalObserver({
+    messageId: 'group_sender_2',
+    conversationType: 'group',
+    conversationId: 'YoLoong',
+    senderId: 'wx_sender_2',
+    senderName: '成员二',
+    text: '@Ll 第二条',
+    mentioned: true,
+  }, account.id))
+
+  assert.equal(first.session.sessionId, second.session.sessionId)
+  assert.equal(first.session.channelUserId, 'group:YoLoong')
+  await rm(dataDir, { recursive: true, force: true })
+})
+
 test('personal wechat conversation bindings API accepts pwx account ids', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'miaomiao-pwx-convbind-'))
   const runtime = await buildRuntime({ dataDir, disableWorkers: true })

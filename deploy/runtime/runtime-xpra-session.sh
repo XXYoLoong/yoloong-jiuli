@@ -15,7 +15,7 @@ DISPLAY=":${PWX_DISPLAY_ID}"
 ATSPI_SOCKET="$RUNTIME_DIR/at-spi/bus_${PWX_DISPLAY_ID}"
 SESSION_ENV="$RUNTIME_DIR/session.env"
 WECHAT_INNER=/opt/yoloong/jiuli/core/current/deploy/runtime/wechat-inner-launch.sh
-XPRA_VIEW_MODE="${PERSONAL_WECHAT_XPRA_VIEW_MODE:-seamless}"
+XPRA_VIEW_MODE="${PERSONAL_WECHAT_XPRA_VIEW_MODE:-desktop}"
 
 case "$XPRA_VIEW_MODE" in
   seamless)
@@ -63,10 +63,10 @@ session_tmp="${SESSION_ENV}.tmp.$$"
 chmod 0600 "$session_tmp"
 mv -f "$session_tmp" "$SESSION_ENV"
 
-# Seamless mode forwards application windows instead of the X11 root desktop.
-# The dedicated display, Xauthority, cgroup, and disabled start-new-commands
-# boundary ensure the viewer presents WeChat without exposing a desktop shell.
-# Set PERSONAL_WECHAT_XPRA_VIEW_MODE=desktop only as an explicit rollback.
+# Desktop mode keeps the isolated X11 root and WeChat windows mapped even when
+# no HTML client is attached.  This is required for unattended OCR and sending.
+# The display has no shell or window manager; Xauthority, cgroup ownership and
+# disabled start-new-commands preserve the one-application boundary.
 exec xpra "$XPRA_SUBCOMMAND" "$DISPLAY" \
   --daemon=no \
   --bind-tcp="127.0.0.1:${PWX_XPRA_PORT}" \

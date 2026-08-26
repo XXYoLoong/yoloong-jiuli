@@ -28,6 +28,11 @@ import time
 from typing import Any, Callable, Iterable, Mapping, Optional
 from urllib.parse import quote
 
+try:
+    import fcntl  # type: ignore
+except ImportError:  # pragma: no cover - Windows unit tests
+    fcntl = None
+
 
 ACCOUNT_RE = re.compile(r"^pwx_[A-Za-z0-9-]+$")
 DISPLAY_RE = re.compile(r"^:[1-9][0-9]{0,3}$")
@@ -522,7 +527,7 @@ def _candidate_from_ocr_row(name: str, preview: str, clock: str) -> Optional[dic
     if sender_match and (known_group or mention_marker):
         sender_name = sender_match.group(1).strip()
         content = sender_match.group(2).strip()
-    mentioned = mention_marker or bool(re.search(r"@\s*(?:li|九璃喵|游龙喵)", content, re.I))
+    mentioned = mention_marker or bool(re.search(r"@\s*(?:li|ll|九璃喵|游龙喵)", content, re.I))
     is_group = known_group or mention_marker
     if not content and mention_marker:
         # Linux WeChat deliberately replaces the chat-list preview with this
@@ -560,6 +565,7 @@ class OcrChatListScanner:
     def __init__(self, profile: Path) -> None:
         self.work_dir = profile / "bridge" / "ocr"
         self.work_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.ui_lock_path = profile / ".jiuli-ui-action.lock"
         self.emitted_rows: dict[str, str] = {}
 
     @staticmethod
@@ -610,7 +616,54 @@ class OcrChatListScanner:
                 red_pixels += 1
         return red_pixels >= 18
 
+    @staticmethod
+    def _badge_signature(image: Any) -> str:
+        prepared = image.convert("L").resize((16, 16))
+        pixels = list(prepared.getdata())
+        average = sum(pixels) / max(1, len(pixels))
+        bits = "".join("1" if pixel >= average else "0" for pixel in pixels)
+        return hashlib.sha1(bits.encode("ascii")).hexdigest()[:12]
+
+    def _unread_count(self, image: Any, index: int) -> int:
+        try:
+            from PIL import ImageOps
+            prepared = ImageOps.grayscale(image).resize((image.width * 6, image.height * 6))
+            prepared = ImageOps.autocontrast(prepared)
+            badge_path = self.work_dir / f"row-{index}-badge.png"
+            prepared.save(badge_path)
+            result = subprocess.run(
+                [
+                    "tesseract", str(badge_path), "stdout", "-l", "eng", "--psm", "10",
+                    "-c", "tessedit_char_whitelist=0123456789",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                timeout=5,
+            )
+            match = re.search(r"\d+", result.stdout)
+            return max(1, min(int(match.group(0)), 99)) if match else 1
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return 1
+
     def scan(self, *, dbus_hint: bool = False) -> list[dict[str, Any]]:
+        lock_handle = self.ui_lock_path.open("a+", encoding="utf-8")
+        if fcntl is not None:
+            try:
+                fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock_handle.close()
+                return []
+        try:
+            return self._scan_unlocked(dbus_hint=dbus_hint)
+        finally:
+            if fcntl is not None:
+                fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+            lock_handle.close()
+
+    def _scan_unlocked(self, *, dbus_hint: bool = False) -> list[dict[str, Any]]:
         del dbus_hint
         try:
             from PIL import Image, ImageOps
@@ -645,6 +698,7 @@ class OcrChatListScanner:
                     badge = desktop.crop((list_left + 35, row_top + 1, list_left + 66, row_top + 31))
                     if not self._has_unread_badge(badge):
                         continue
+                    unread_count = self._unread_count(badge, index)
                     text_image = desktop.crop((
                         list_left + 60,
                         row_top,
@@ -679,6 +733,12 @@ class OcrChatListScanner:
                         continue
                     name, preview, clock = _parse_ocr_chat_row("\n".join(ocr_parts))
                     candidate = _candidate_from_ocr_row(name, preview, clock)
+                    if candidate is not None:
+                        candidate["unread_count"] = unread_count
+                        candidate["source_event_id"] = (
+                            f"{candidate['source_event_id']}\x1f{unread_count}"
+                            f"\x1f{self._badge_signature(badge)}"
+                        )
                     signature = candidate.get("source_event_id") if candidate is not None else None
                     dedupe_key = candidate.get("conversation_id") if candidate is not None else None
                     if candidate is not None and self.emitted_rows.get(dedupe_key) != signature:
@@ -954,8 +1014,8 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--heartbeat-seconds", type=float, default=5.0)
     parser.add_argument("--reconcile-seconds", type=float, default=20.0)
     args = parser.parse_args(argv)
-    if args.heartbeat_seconds <= 0 or not 10 <= args.reconcile_seconds <= 30:
-        parser.error("heartbeat must be positive; reconciliation must be 10-30 seconds")
+    if args.heartbeat_seconds <= 0 or not 0.5 <= args.reconcile_seconds <= 30:
+        parser.error("heartbeat must be positive; reconciliation must be 0.5-30 seconds")
     return args
 
 

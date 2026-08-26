@@ -8,7 +8,7 @@ test('JiuLi Core deploy remains isolated during staging', async () => {
   const unit = await readFile(new URL('deploy/systemd/jiuli-core.service', root), 'utf8')
   const install = await readFile(new URL('deploy/install-jiuli-core.sh', root), 'utf8')
 
-  assert.match(unit, /User=miaomiao/)
+  assert.match(unit, /User=jiuli/)
   assert.match(unit, /EnvironmentFile=\/etc\/jiuli\/core\.env/)
   assert.match(unit, /ExecStart=\/opt\/node-v24\/bin\/node/)
   assert.match(unit, /WorkingDirectory=\/opt\/yoloong\/jiuli\/core\/current/)
@@ -16,7 +16,7 @@ test('JiuLi Core deploy remains isolated during staging', async () => {
   assert.match(install, /set_env MIAOMIAO_DATA_DIR "\$DATA_DIR"/)
   assert.match(install, /set_env MIAOMIAO_DISABLE_WORKERS true/)
   assert.match(install, /set_env_if_missing PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''/)
-  assert.match(install, /set_env PERSONAL_WECHAT_PROFILE_ROOT \/var\/lib\/miaomiao-core\/personal-wechat-v2\/profiles/)
+  assert.match(install, /set_env PERSONAL_WECHAT_PROFILE_ROOT \/var\/lib\/jiuli-core\/personal-wechat-v2\/profiles/)
   assert.match(install, /SHASUMS256\.txt/)
   assert.match(install, /apt-get install -y --no-install-recommends sqlite3/)
   assert.match(install, /sqlite3 .*\.backup/)

@@ -13,7 +13,7 @@ if (process.env.MIAOMIAO_SQL_PRIMARY !== 'true') {
   process.exit(78)
 }
 
-const dataDir = resolve(process.env.MIAOMIAO_DATA_DIR || '/var/lib/miaomiao-core')
+const dataDir = resolve(process.env.MIAOMIAO_DATA_DIR || '/var/lib/jiuli-core')
 const db = new Database(join(dataDir, 'platform.db'), { readonly: true, fileMustExist: true })
 let row
 try {

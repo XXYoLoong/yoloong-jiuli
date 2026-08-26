@@ -420,6 +420,7 @@ test('V2 reply readiness uses SQL runtime display instead of legacy desktop disp
     displays.push(display)
     return true
   }
+  service.probeV2WechatSession = async () => 'ready'
 
   assert.equal(await service.isV2RuntimeReadyForReply({ id: 'pwx_v2', desktopInstanceId: 'desk_v2' }), true)
   assert.deepEqual(displays, [':200'])

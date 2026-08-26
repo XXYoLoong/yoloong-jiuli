@@ -318,6 +318,8 @@ export async function buildRuntime(options = {}) {
     instanceManager: desktopInstances,
     logger,
     getActionQueue: (instanceId) => personalWechatExecutor.getQueue(instanceId),
+    batchWindowMs: Number(process.env.PERSONAL_WECHAT_BATCH_WINDOW_MS || 3500),
+    batchMaxWaitMs: Number(process.env.PERSONAL_WECHAT_BATCH_MAX_WAIT_MS || 12_000),
   })
   const personalWechat = new PersonalWechatService({
     store: platformStore,
@@ -359,8 +361,8 @@ export async function buildRuntime(options = {}) {
     executor: personalWechatExecutor,
     logger,
   })
-  personalWechatObserver.onMessage = (accountId, event) =>
-    runtime.personalWechatWorkers.handleObserverEvent(accountId, event)
+  personalWechatObserver.onMessages = (accountId, events) =>
+    runtime.personalWechatWorkers.handleObserverEvents(accountId, events)
   runtime.wechatWorkers = new WechatWorkerManager({ runtime, accountService: wechatAccounts, logger })
   if (options.ilinkClientFactory) runtime.ilinkClientFactory = options.ilinkClientFactory
   if (!options.disableWorkers) runtime.wechatWorkers.start()

@@ -42,7 +42,9 @@ ln -sfn "$NODE_DIR" "$NODE_LINK"
 export PATH="${NODE_LINK}/bin:${PATH}"
 "${NODE_LINK}/bin/node" --version | grep -Fx "v${NODE_VERSION}" >/dev/null
 
-install -d -o miaomiao -g miaomiao -m 0750 "$DATA_DIR" /etc/jiuli
+id jiuli >/dev/null 2>&1 || useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin jiuli
+install -d -o jiuli -g jiuli -m 0750 "$DATA_DIR"
+install -d -o root -g root -m 0755 /etc/jiuli
 if [[ ! -f "$ENV_FILE" ]]; then
   install -o root -g root -m 0600 /etc/miaomiao-core/core.env "$ENV_FILE"
 fi
@@ -73,19 +75,26 @@ set_env PERSONAL_WECHAT_RUNTIME_V2 true
 set_env_if_missing PERSONAL_WECHAT_RUNTIME_V2_ACCOUNTS ''
 set_env PERSONAL_WECHAT_REMOTE_TRANSPORT xpra
 set_env PERSONAL_WECHAT_RUNTIME_HELPER /usr/local/sbin/jiuli-pwx-runtime-ctl
-set_env PERSONAL_WECHAT_PROFILE_ROOT /var/lib/miaomiao-core/personal-wechat-v2/profiles
+set_env PERSONAL_WECHAT_PROFILE_ROOT /var/lib/jiuli-core/personal-wechat-v2/profiles
 set_env PERSONAL_WECHAT_SEND_SCRIPT /opt/yoloong/jiuli/core/current/scripts/wechat-send.sh
 set_env PERSONAL_WECHAT_OBSERVE_SCRIPT ''
+set_env PERSONAL_WECHAT_LOGIN_CHECK_SCRIPT /opt/yoloong/jiuli/core/current/scripts/wechat-login-check.sh
+set_env PERSONAL_WECHAT_UI_READY_SCRIPT /opt/yoloong/jiuli/core/current/scripts/wechat-ui-ready.sh
+set_env PERSONAL_WECHAT_SESSION_STATE_SCRIPT /opt/yoloong/jiuli/core/current/scripts/wechat-atspi/session_state.py
+set_env PERSONAL_WECHAT_XPRA_VIEW_MODE desktop
+set_env PERSONAL_WECHAT_RECONCILE_SECONDS 1
+set_env PERSONAL_WECHAT_BATCH_WINDOW_MS 3500
+set_env PERSONAL_WECHAT_BATCH_MAX_WAIT_MS 12000
 
 if [[ ! -f "${DATA_DIR}/platform.db" ]]; then
   sqlite3 /var/lib/miaomiao-core/platform.db ".backup '${DATA_DIR}/platform.db'"
   for source_file in db-meta.json platform.json state.json; do
     if [[ -f "/var/lib/miaomiao-core/${source_file}" ]]; then
-      install -o miaomiao -g miaomiao -m 0640 "/var/lib/miaomiao-core/${source_file}" "${DATA_DIR}/${source_file}"
+      install -o jiuli -g jiuli -m 0640 "/var/lib/miaomiao-core/${source_file}" "${DATA_DIR}/${source_file}"
     fi
   done
 fi
-chown -R miaomiao:miaomiao "$DATA_DIR"
+chown -R jiuli:jiuli "$DATA_DIR"
 
 cd "$release_dir"
 "${NODE_LINK}/bin/npm" ci --omit=dev
@@ -97,7 +106,7 @@ find "$release_dir" -type f -exec chmod u=rw,go=r {} +
 find "$release_dir/deploy/runtime" -maxdepth 1 -type f ! -name '*.sudoers' -exec chmod 0755 {} +
 
 install -o root -g root -m 0644 "${release_dir}/deploy/systemd/jiuli-core.service" /etc/systemd/system/jiuli-core.service
-install -d -o miaomiao -g miaomiao -m 0750 "${DATA_DIR}/soak"
+install -d -o jiuli -g jiuli -m 0750 "${DATA_DIR}/soak"
 install -o root -g root -m 0644 \
   "${release_dir}/deploy/systemd/jiuli-soak-snapshot.service" \
   /etc/systemd/system/jiuli-soak-snapshot.service

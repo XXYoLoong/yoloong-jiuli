@@ -223,6 +223,11 @@ export class PersonalWechatService {
     const cached = this.wechatReadyCache.get(account.id)
     const cacheMs = light ? 60_000 : 30_000
     if (cached && Date.now() - cached.at < cacheMs) return cached.value
+    if (this.runtimeController?.isEnabled?.(account.id)) {
+      const value = await this.isV2RuntimeReadyForReply(account)
+      this.wechatReadyCache.set(account.id, { at: Date.now(), value })
+      return value
+    }
     if (light) {
       if (cached && Date.now() - cached.at < 15_000) return cached.value
       const instance = this.instanceManager.getInstance(account.desktopInstanceId)
@@ -398,12 +403,50 @@ export class PersonalWechatService {
     if (!this.runtimeController?.enabled || !account) return false
     const state = this.store.getPersonalWechatRuntimeState?.(account.id)
     if (state?.desiredState !== 'running'
-      || state?.runtimeState !== 'running'
-      || state?.wechatState !== 'authenticated') return false
+      || state?.runtimeState !== 'running') return false
     const instance = this.instanceManager.getInstance(account.desktopInstanceId)
     if (!instance || instance.status !== 'running') return false
     const display = Number.isInteger(state.displayId) ? `:${state.displayId}` : instance.displayId
-    return this.isWechatOnDisplay(display)
+    if (!(await this.isWechatOnDisplay(display))) return false
+    const sessionState = await this.probeV2WechatSession(account, display)
+    const wechatState = sessionState === 'ready'
+      ? 'authenticated'
+      : (sessionState === 'login_required' ? 'login_required' : 'unknown')
+    if (state.wechatState !== wechatState) {
+      await this.store.updatePersonalWechatRuntimeObservation?.(account.id, { wechatState })
+    }
+    if (instance.wechatStatus !== (sessionState === 'ready' ? 'online' : 'login_required')) {
+      await this.store.updateDesktopInstance?.(instance.instanceId, {
+        wechatStatus: sessionState === 'ready' ? 'online' : 'login_required',
+      })
+    }
+    return sessionState === 'ready'
+  }
+
+  async probeV2WechatSession(account, display) {
+    const script = process.env.PERSONAL_WECHAT_SESSION_STATE_SCRIPT
+      || `${process.cwd()}/scripts/wechat-atspi/session_state.py`
+    const sessionEnv = `/run/personal-wechat-${account.id}/session.env`
+    const { execFile } = await import('node:child_process')
+    const { promisify } = await import('node:util')
+    try {
+      const { stdout } = await promisify(execFile)('python3', [
+        script,
+        '--display', display,
+        '--session-env', sessionEnv,
+      ], { timeout: 8000 })
+      const status = String(stdout).trim().split(/\s+/).at(-1)
+      return new Set(['ready', 'login_required', 'not_ready']).has(status)
+        ? status
+        : 'not_ready'
+    } catch (error) {
+      this.logger.warn('personal_wechat_session_state_failed', {
+        accountId: account.id,
+        display,
+        error: error.message,
+      })
+      return 'not_ready'
+    }
   }
 
   async isWechatOnDisplay(displayId) {

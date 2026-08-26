@@ -12,4 +12,4 @@ test -f "$BRIDGE"
 exec /usr/bin/python3 "$BRIDGE" \
   --account-id "$ACCOUNT_ID" \
   --session-env "$SESSION_ENV" \
-  --reconcile-seconds 10
+  --reconcile-seconds "${PERSONAL_WECHAT_RECONCILE_SECONDS:-1}"

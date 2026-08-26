@@ -25,6 +25,19 @@ def run(args: list[str], *, capture: bool = False) -> str:
     return result.stdout if capture else ""
 
 
+def clipboard_write(value: str) -> None:
+    subprocess.run(
+        ["xclip", "-selection", "clipboard"],
+        input=value,
+        check=True,
+        env=os.environ,
+        text=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+    )
+
+
 def main_window() -> tuple[str, int, int, int, int]:
     ids = run(["xdotool", "search", "--onlyvisible", "--class", "wechat"], capture=True).split()
     candidates: list[tuple[int, str, int, int, int, int]] = []
@@ -182,7 +195,8 @@ def select_visible_chat(target: str) -> None:
         run(["xdotool", "key", "--window", wid, "--clearmodifiers", "ctrl+f"])
         time.sleep(0.2)
         run(["xdotool", "key", "--window", wid, "--clearmodifiers", "ctrl+a"])
-        run(["xdotool", "type", "--window", wid, "--clearmodifiers", "--delay", "20", target])
+        clipboard_write(target)
+        run(["xdotool", "key", "--window", wid, "--clearmodifiers", "ctrl+v"])
         time.sleep(0.8)
         run(["xdotool", "mousemove", "--sync", str(win_x + 160), str(win_y + 130)])
         run(["xdotool", "click", "1"])

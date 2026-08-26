@@ -6,9 +6,8 @@ PartOf=personal-wechat-desktop@%i.service
 
 [Service]
 Type=simple
-User=miaomiao
-Group=miaomiao
-EnvironmentFile=-/etc/miaomiao-core/core.env
+User=jiuli
+Group=jiuli
 EnvironmentFile=-/etc/jiuli/core.env
 UMask=0077
 ExecStartPre=/opt/yoloong/jiuli/core/current/deploy/runtime/wait-session-env.sh %i

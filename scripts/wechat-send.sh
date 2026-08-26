@@ -68,6 +68,14 @@ if [ -n "$RUNTIME_SESSION" ]; then
 fi
 
 command -v xdotool >/dev/null || { echo "xdotool required" >&2; exit 1; }
+command -v xclip >/dev/null || { echo "xclip required for verified Unicode input" >&2; exit 1; }
+command -v import >/dev/null || { echo "ImageMagick import required for send proof" >&2; exit 1; }
+command -v tesseract >/dev/null || { echo "tesseract required for send proof" >&2; exit 1; }
+command -v flock >/dev/null || { echo "flock required for serialized UI access" >&2; exit 1; }
+if [ -n "$PROFILE" ]; then
+  exec 9>"$PROFILE/.jiuli-ui-action.lock"
+  flock -w 15 9 || { echo "timed out waiting for WeChat UI action lock" >&2; exit 1; }
+fi
 
 # Xpra HTML clients must never be allowed to shrink the automation desktop.
 # Repair an already-resized V2 session before using absolute UI coordinates.
@@ -82,6 +90,8 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ATSPI_SEND="${SCRIPT_DIR}/wechat-atspi/send_message.py"
 VISIBLE_CHAT_SELECT="${SCRIPT_DIR}/wechat-atspi/click_visible_chat.py"
+OUTGOING_PROOF="${SCRIPT_DIR}/wechat-atspi/outgoing_bubble_proof.py"
+[ -f "$OUTGOING_PROOF" ] || { echo "outgoing bubble proof helper missing" >&2; exit 1; }
 
 SEND_NAME="$TO_NAME"
 if [ -z "$SEND_NAME" ] || [ "$SEND_NAME" = "未知联系人" ]; then
@@ -103,18 +113,6 @@ fi
 if [ "$REQUIRE_VERIFIED_SELECTION" -eq 1 ] && [ "$VISUAL_SELECTED" -ne 1 ]; then
   echo "verified conversation selection failed: $SEND_NAME" >&2
   exit 1
-fi
-
-if [ "$VISUAL_SELECTED" -eq 0 ] && [ -f "$ATSPI_SEND" ] && [ -n "$SEND_NAME" ]; then
-  if python3 "$ATSPI_SEND" \
-    --display "$DISPLAY_ID" \
-    --profile "$PROFILE" \
-    --to-name "$SEND_NAME" \
-    --conversation-type "$CONVERSATION_TYPE" \
-    --text "$TEXT"; then
-    echo "native_sent atspi"
-    exit 0
-  fi
 fi
 
 resolve_wechat_window() {
@@ -146,6 +144,30 @@ H=600
 if eval "$(xdotool getwindowgeometry --shell "$WECHAT_WID" 2>/dev/null || true)"; then
   W="${WIDTH:-800}"
   H="${HEIGHT:-600}"
+fi
+
+if [ "$W" -lt 600 ] || [ "$H" -lt 500 ]; then
+  echo "sendable WeChat main window is not viewable" >&2
+  exit 1
+fi
+
+PROOF_ROOT="/tmp"
+if [ -n "$PROFILE" ]; then
+  PROOF_ROOT="$PROFILE/bridge"
+fi
+mkdir -p "$PROOF_ROOT"
+PROOF_BEFORE="$PROOF_ROOT/send-proof-before-$$.png"
+PROOF_AFTER="$PROOF_ROOT/send-proof-after-$$.png"
+PROOF_AFTER_RIGHT="$PROOF_ROOT/send-proof-after-$$-right.png"
+cleanup_proof() {
+  rm -f -- "$PROOF_BEFORE" "$PROOF_AFTER" "$PROOF_AFTER_RIGHT"
+}
+trap cleanup_proof EXIT
+if ! python3 "$OUTGOING_PROOF" \
+  --window-id "$WECHAT_WID" \
+  --baseline "$PROOF_BEFORE" >/dev/null; then
+  echo "failed to capture pre-send proof" >&2
+  exit 1
 fi
 
 xdotool windowfocus "$WECHAT_WID" 2>/dev/null || true
@@ -213,9 +235,41 @@ else
 fi
 
 click_input_box || exit 1
-type_in_wechat "$TEXT" 8 || exit 1
+printf '%s' "$TEXT" | xclip -selection clipboard
+key_in_wechat --clearmodifiers ctrl+v || exit 1
+sleep 0.2
+
+# Prove the exact payload is in the focused editor before submission.  The
+# sentinel prevents a stale clipboard value from making this check pass.
+CLIPBOARD_SENTINEL="__JIULI_INPUT_NOT_COPIED_$$__"
+printf '%s' "$CLIPBOARD_SENTINEL" | xclip -selection clipboard
+key_in_wechat --clearmodifiers ctrl+a || exit 1
+key_in_wechat --clearmodifiers ctrl+c || exit 1
+sleep 0.15
+COPIED_TEXT="$(xclip -selection clipboard -o 2>/dev/null || true)"
+if [ "$COPIED_TEXT" != "$TEXT" ]; then
+  key_in_wechat --clearmodifiers ctrl+a || true
+  key_in_wechat BackSpace || true
+  echo "focused editor content verification failed" >&2
+  exit 1
+fi
+
+# Replace the selected content from the verified Unicode clipboard, then send.
+printf '%s' "$TEXT" | xclip -selection clipboard
+key_in_wechat --clearmodifiers ctrl+v || exit 1
 sleep 0.12
 key_in_wechat Return || exit 1
+sleep 1
 
-echo "native_sent xdotool"
+if ! python3 "$OUTGOING_PROOF" \
+  --window-id "$WECHAT_WID" \
+  --baseline "$PROOF_BEFORE" \
+  --after "$PROOF_AFTER" \
+  --text "$TEXT" \
+  --verify; then
+  echo "delivery_unverified" >&2
+  exit 75
+fi
+
+echo "native_sent_verified xdotool"
 exit 0

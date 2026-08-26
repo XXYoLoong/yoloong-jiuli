@@ -10,13 +10,13 @@ RELEASE_ROOT_REAL="$(readlink -f "$RELEASE_ROOT")"
 RUNTIME_SOURCE="$RELEASE_ROOT/deploy/runtime"
 SYSTEMD_SOURCE="$RELEASE_ROOT/deploy/systemd"
 CORE_SERVICE="${JIULI_CORE_SERVICE:-jiuli-core.service}"
-PROFILE_ROOT="${PERSONAL_WECHAT_PROFILE_ROOT:-/var/lib/miaomiao-core/personal-wechat-v2/profiles}"
+PROFILE_ROOT="${PERSONAL_WECHAT_PROFILE_ROOT:-/var/lib/jiuli-core/personal-wechat-v2/profiles}"
 
 test "$SCRIPT_DIR" = "$RELEASE_ROOT_REAL/deploy" || {
   echo "installer must run from $RELEASE_ROOT/deploy" >&2
   exit 78
 }
-id miaomiao >/dev/null 2>&1
+id jiuli >/dev/null 2>&1
 test -d "$PROFILE_ROOT"
 test -x /opt/node-v24/bin/node
 test -f "$RUNTIME_SOURCE/pwx-runtime-config.mjs"
@@ -28,6 +28,7 @@ test -f "$RUNTIME_SOURCE/runtime-bridge.sh"
 test -f /opt/wechat/wechat
 test -f "$RELEASE_ROOT/scripts/personal-wechat/bridge.py"
 command -v xdotool >/dev/null
+command -v xclip >/dev/null
 command -v import >/dev/null
 command -v tesseract >/dev/null
 python3 -c 'from PIL import Image, ImageOps'
@@ -104,7 +105,7 @@ systemctl daemon-reload
 
 # Invalid input must be rejected before systemctl is reached.
 set +e
-sudo -u miaomiao sudo -n /usr/local/sbin/jiuli-pwx-runtime-ctl start invalid-account
+sudo -u jiuli sudo -n /usr/local/sbin/jiuli-pwx-runtime-ctl start invalid-account
 invalid_status=$?
 set -e
 [ "$invalid_status" -eq 64 ]

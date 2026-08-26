@@ -59,30 +59,49 @@ export class WechatExecutor {
         ? `:${runtimeState.displayId}`
         : (instance.displayId || ':90')
       const profile = instance.profilePath || ''
-      await execFileAsync('bash', [
-        sendScript,
-        '--display', display,
-        '--profile', profile,
-        '--account-id', accountId,
-        '--conversation-id', action.conversationId || '',
-        '--to-user', action.toUserId || '',
-        '--to-name', action.toUserName || action.toUserId || '',
-        '--conversation-type', action.conversationType || 'private',
-        '--text', action.text || '',
-      ], {
-        env: buildWechatDesktopEnv(instance, {
-          PWX_INSTANCE_ID: instanceId,
-          PWX_CONVERSATION_ID: action.conversationId,
-          PWX_TO_USER_ID: action.toUserId,
-          PWX_TO_NAME: action.toUserName || '',
-          PWX_TEXT: action.text,
-        }),
-        timeout: 30_000,
-        killSignal: 'SIGKILL',
+      let stdout = ''
+      try {
+        const result = await execFileAsync('bash', [
+          sendScript,
+          '--display', display,
+          '--profile', profile,
+          '--account-id', accountId,
+          '--conversation-id', action.conversationId || '',
+          '--to-user', action.toUserId || '',
+          '--to-name', action.toUserName || action.toUserId || '',
+          '--conversation-type', action.conversationType || 'private',
+          '--text', action.text || '',
+        ], {
+          env: buildWechatDesktopEnv(instance, {
+            PWX_INSTANCE_ID: instanceId,
+            PWX_CONVERSATION_ID: action.conversationId,
+            PWX_TO_USER_ID: action.toUserId,
+            PWX_TO_NAME: action.toUserName || '',
+            PWX_TEXT: action.text,
+          }),
+          timeout: 45_000,
+          killSignal: 'SIGKILL',
+        })
+        stdout = String(result.stdout || '')
+      } catch (error) {
+        if (Number(error.code) === 75 || String(error.stderr || '').includes('delivery_unverified')) {
+          throw new AppError(
+            '发送动作已执行，但未获得可靠的右侧气泡回执',
+            502,
+            'delivery_unverified',
+          )
+        }
+        throw new AppError('原生微信发送失败', 503, 'native_send_failed')
+      }
+      if (!stdout.includes('native_sent_verified')) {
+        throw new AppError('原生微信发送缺少验证回执', 502, 'delivery_unverified')
+      }
+      this.logger.info('personal_wechat_native_sent_verified', {
+        instanceId,
+        conversationId: action.conversationId,
       })
-      this.logger.info('personal_wechat_native_sent', { instanceId, conversationId: action.conversationId })
       const log = Array.isArray(instance.nativeOutboundLog) ? [...instance.nativeOutboundLog] : []
-      log.push({ ...action, sentAt: Date.now() })
+      log.push({ ...action, sentAt: Date.now(), deliveryVerified: true })
       await this.store.updateDesktopInstance(instanceId, { nativeOutboundLog: log })
       return action
     }

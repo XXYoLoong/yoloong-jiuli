@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=miaomiao
-Group=miaomiao
+User=jiuli
+Group=jiuli
 WorkingDirectory=/opt/yoloong/jiuli/core/current
 EnvironmentFile=/etc/jiuli/core.env
 ExecStart=/opt/node-v24/bin/node /opt/yoloong/jiuli/core/current/scripts/soak-snapshot.mjs

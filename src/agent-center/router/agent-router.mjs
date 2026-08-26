@@ -41,10 +41,14 @@ export class AgentRouter {
       channelUserId: message.senderId,
       nickname: message.senderName,
     })
+    const sessionChannelUserId = message.channelType === 'wechat_personal'
+      && message.conversationType === 'group'
+      ? `group:${message.conversationId}`
+      : message.senderId
     const session = await this.sessions.resolve({
       channel,
       accountId: message.accountId,
-      channelUserId: message.senderId,
+      channelUserId: sessionChannelUserId,
       userId: identity.userId,
       agentId: agent.agentId,
     })
@@ -64,7 +68,7 @@ export class AgentRouter {
       sessionId: session.sessionId,
       channel,
       accountId: message.accountId,
-      channelUserId: message.senderId,
+      channelUserId: sessionChannelUserId,
       userId: identity.userId,
       agentId: agent.agentId,
       role: 'user',
@@ -75,7 +79,7 @@ export class AgentRouter {
       sessionId: session.sessionId,
       channel,
       accountId: message.accountId,
-      channelUserId: message.senderId,
+      channelUserId: sessionChannelUserId,
       userId: identity.userId,
       agentId: agent.agentId,
       role: 'assistant',
