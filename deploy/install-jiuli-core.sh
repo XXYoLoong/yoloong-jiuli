@@ -11,6 +11,7 @@ RELEASE_ROOT="${RELEASE_ROOT:-/opt/yoloong/jiuli/core}"
 CURRENT_DIR="${RELEASE_ROOT}/current"
 ENV_FILE='/etc/jiuli/core.env'
 DATA_DIR='/var/lib/jiuli-core'
+WEB_ROOT='/var/www/jiuli.yoloong.com'
 NODE_DIR="/opt/node-v${NODE_VERSION}-linux-x64"
 NODE_LINK='/opt/node-v24'
 
@@ -120,5 +121,17 @@ systemd-analyze verify \
   /etc/systemd/system/jiuli-soak-snapshot.timer
 systemctl enable jiuli-core.service
 systemctl enable --now jiuli-soak-snapshot.timer
+
+# Nginx serves the product shell directly from WEB_ROOT while API and remote
+# view traffic are proxied to Core. Publish the immutable release's public
+# directory atomically so frontend and backend cannot drift across deploys.
+install -d -o root -g root -m 0755 "$WEB_ROOT"
+if [[ -e "${WEB_ROOT}/current" && ! -L "${WEB_ROOT}/current" ]]; then
+  echo "refusing to replace non-symlink ${WEB_ROOT}/current" >&2
+  exit 1
+fi
+public_link_temp="${WEB_ROOT}/.current-$(basename "$release_dir")-$$"
+ln -s "${release_dir}/public" "$public_link_temp"
+mv -Tf "$public_link_temp" "${WEB_ROOT}/current"
 
 echo "JiuLi Core installed at ${CURRENT_DIR}; workers remain disabled for staging"
