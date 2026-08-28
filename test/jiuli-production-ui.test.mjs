@@ -21,6 +21,11 @@ test('production shell uses JiuLi cloud palace identity and local generated asse
   assert.match(css, /position: fixed;[\s\S]{0,300}--header-height/)
 })
 
+test('production shell cache-busts the coordinated PersonalWeChat assets', () => {
+  assert.match(html, /\/styles\.css\?v=2026082701/)
+  assert.match(html, /\/js\/ui-platform\.js\?v=2026082701/)
+})
+
 test('Home renders exactly three equal orbit modules and no side navigation', () => {
   const start = html.indexOf('<section class="page home-page active" data-page="home"')
   const end = html.indexOf('<section class="page module-page" data-page="agent-center"')
