@@ -121,7 +121,11 @@ test('runtime status and attach info are read-only and never invoke the control 
   const attach = await controller.attachInfo('pwx_1', 'token-1')
   assert.equal(attach.transport, 'xpra')
   assert.equal(attach.viewerUrl, null)
-  assert.match(attach.gatewayPath, /remote-view\/session\/\?token=token-1$/)
+  const attachUrl = new URL(attach.gatewayPath, 'https://jiuli.test')
+  assert.equal(attachUrl.searchParams.get('token'), 'token-1')
+  assert.equal(attachUrl.searchParams.get('override_width'), '1280')
+  assert.equal(attachUrl.searchParams.get('floating_menu'), 'false')
+  assert.equal(attachUrl.searchParams.get('clipboard'), 'false')
   assert.equal(calls.filter((call) => call.command === 'sudo').length, 0)
 
   await assert.rejects(
@@ -245,7 +249,7 @@ test('V2 account list builds Xpra remoteView from persisted state without probin
   assert.equal(listed[0].runtime.enabled, true)
   assert.deepEqual(listed[0].remoteView, {
     transport: 'xpra',
-    url: '/api/channels/personal-wechat/accounts/pwx_1/remote-view/session/?token=token-1',
+    url: '/api/channels/personal-wechat/accounts/pwx_1/remote-view/session/?token=token-1&override_width=1280&floating_menu=false&keyboard=false&clipboard=false&printing=false&file_transfer=false&remote_logging=false',
   })
   assert.equal(listed[1].remoteView, null)
   assert.equal(calls.length, 0)

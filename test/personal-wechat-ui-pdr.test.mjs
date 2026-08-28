@@ -56,6 +56,6 @@ test('event closure shows identity, conversation type, mention, route and send r
 test('mobile layout puts controls before a bounded remote viewer', () => {
   const mobile = css.slice(css.indexOf('@media (max-width: 820px)'))
   assert.match(mobile, /\.pwx-layout \{ grid-template-columns: 1fr; \}/)
-  assert.match(mobile, /height: min\(50dvh, 520px\)/)
+  assert.match(mobile, /aspect-ratio: 8 \/ 5/)
   assert.doesNotMatch(mobile, /\.pwx-viewer-wrap \{ order: -1/)
 })

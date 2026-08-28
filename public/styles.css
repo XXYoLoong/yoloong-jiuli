@@ -1913,8 +1913,9 @@ body::before {
 .pwx-viewer-persistence { color: #6f8178; font-size: 9px; letter-spacing: 0.08em; }
 
 .pwx-viewer-body {
-  min-height: 590px;
-  height: clamp(590px, calc(100dvh - 280px), 820px);
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 8 / 5;
   padding: 0;
   background:
     radial-gradient(circle at 50% 42%, rgba(101, 214, 167, 0.035), transparent 45%),
@@ -1923,9 +1924,37 @@ body::before {
 
 .pwx-viewer-stack,
 .pwx-frame.pwx-remote-frame {
-  min-height: 590px;
+  min-height: 0;
+  height: 100%;
   max-height: none;
   border-radius: 0;
+}
+
+.pwx-manual-control-toggle {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid rgba(101, 214, 167, 0.48);
+  border-radius: 7px;
+  background: rgba(8, 22, 16, 0.92);
+  color: #baf2d7;
+  font: 600 11px/1.2 "IBM Plex Mono", Consolas, monospace;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.pwx-manual-control-toggle[aria-pressed="true"] {
+  border-color: rgba(239, 143, 143, 0.62);
+  color: #ffd1d1;
+  background: rgba(45, 14, 14, 0.94);
+}
+
+.pwx-manual-control-toggle:disabled {
+  opacity: 0.56;
+  cursor: wait;
 }
 
 .pwx-frame.placeholder {
@@ -2059,8 +2088,8 @@ body::before {
   .pwx-local-nav button { justify-content: center; text-align: center; }
   .pwx-local-nav button::after { display: none; }
   .pwx-control-panels { max-height: none; }
-  .pwx-viewer-body { height: min(50dvh, 520px); min-height: 360px; }
-  .pwx-viewer-stack, .pwx-frame.pwx-remote-frame { min-height: 360px; }
+  .pwx-viewer-body { height: auto; min-height: 0; aspect-ratio: 8 / 5; }
+  .pwx-viewer-stack, .pwx-frame.pwx-remote-frame { min-height: 0; }
 }
 
 @media (max-width: 520px) {

@@ -205,7 +205,12 @@ function collectAgentForm(agent) {
     return ['held', 'locked', 'busy'].includes(String(uiLock.state || '').toLowerCase())
   }
 
-  function createRemoteWechatView({ root, windowRef = global, onStateChange = () => {} }) {
+  function createRemoteWechatView({
+    root,
+    windowRef = global,
+    onStateChange = () => {},
+    onManualControlChange = async () => ({}),
+  }) {
     let descriptor = null
     let stableKey = ''
     let mode = 'AGENT'
@@ -213,6 +218,8 @@ function collectAgentForm(agent) {
     let disconnectTimer = null
     let connectTimer = null
     let connected = null
+    let manualControlEnabled = false
+    let manualControlBusy = false
 
     function frame() {
       return root.querySelector('iframe.pwx-remote-frame')
@@ -246,15 +253,17 @@ function collectAgentForm(agent) {
 
     function interactionMessage() {
       if (isPwxUiLocked(uiLock)) return '自动操作中…'
-      if (mode === 'VIEW') return '观看模式 · 不自动回复'
-      if (mode === 'AGENT') return '观看模式 · Agent 自动回复中'
-      return ''
+      if (mode === 'VIEW') return '仅查看 · 点击右上角后允许手动操作'
+      if (mode === 'AGENT') return 'Agent 自动回复中 · 点击右上角可人工接管'
+      return '人工模式 · 点击右上角允许操作完整桌面'
     }
 
     function applyInteraction() {
       const activeFrame = frame()
       if (!activeFrame) return
-      const interactive = mode === 'MANUAL' && !isPwxUiLocked(uiLock)
+      const locked = isPwxUiLocked(uiLock)
+      if (mode !== 'MANUAL' || locked) manualControlEnabled = false
+      const interactive = mode === 'MANUAL' && manualControlEnabled && !locked
       if (!interactive && root.ownerDocument?.activeElement === activeFrame) activeFrame.blur()
       activeFrame.tabIndex = interactive ? 0 : -1
       activeFrame.classList.toggle('pwx-remote-viewonly', !interactive)
@@ -270,6 +279,39 @@ function collectAgentForm(agent) {
         shield.hidden = interactive
         const label = shield.querySelector('.pwx-viewer-mode-badge')
         if (label) label.textContent = interactionMessage()
+      }
+      const control = root.querySelector('#pwx-manual-control-toggle')
+      if (control) {
+        control.disabled = locked || manualControlBusy
+        control.setAttribute('aria-pressed', interactive ? 'true' : 'false')
+        control.textContent = manualControlBusy
+          ? '切换中…'
+          : (interactive ? '结束手动操作' : '允许手动操作')
+      }
+    }
+
+    async function setManualControl(enabled) {
+      const requested = Boolean(enabled)
+      if (!requested) {
+        manualControlEnabled = false
+        applyInteraction()
+        await onManualControlChange(false, { mode, uiLock, descriptor })
+        return true
+      }
+      if (manualControlBusy || isPwxUiLocked(uiLock)) return false
+      manualControlBusy = true
+      applyInteraction()
+      try {
+        const result = await onManualControlChange(true, { mode, uiLock, descriptor })
+        if (result === false) return false
+        if (result?.mode) mode = String(result.mode).toUpperCase()
+        if (Object.prototype.hasOwnProperty.call(result || {}, 'uiLock')) uiLock = result.uiLock
+        if (mode !== 'MANUAL' || isPwxUiLocked(uiLock)) return false
+        manualControlEnabled = true
+        return true
+      } finally {
+        manualControlBusy = false
+        applyInteraction()
       }
     }
 
@@ -305,6 +347,7 @@ function collectAgentForm(agent) {
       return `<div class="pwx-viewer-stack" data-remote-transport="${view.transport}">
         <iframe class="pwx-frame pwx-remote-frame ${transportClass}" src="${escapeHtml(normalizedUrl(view.url))}" title="${title}" allow="fullscreen"></iframe>
         <div class="pwx-interaction-shield" hidden><div class="pwx-viewer-mode-badge"></div></div>
+        <button type="button" class="pwx-manual-control-toggle" id="pwx-manual-control-toggle" aria-pressed="false">允许手动操作</button>
         <div class="pwx-vnc-overlay" hidden>
           <p class="pwx-vnc-overlay-msg">远程画面已断开，点击下方恢复</p>
           <button type="button" class="btn btn-primary" id="pwx-reconnect-inline">恢复远程画面</button>
@@ -353,6 +396,7 @@ function collectAgentForm(agent) {
         && (nextDescriptor.transport === 'mock' ? Boolean(root.querySelector('.pwx-mock-frame')) : Boolean(frame()))
       descriptor = { ...nextDescriptor }
       if (!reusable) {
+        manualControlEnabled = false
         clearTimers()
         connected = descriptor.transport === 'mock' ? true : null
         root.innerHTML = buildMarkup(descriptor)
@@ -440,13 +484,22 @@ function collectAgentForm(agent) {
     })
 
     root.addEventListener('click', (event) => {
+      const manualControl = event.target.closest('#pwx-manual-control-toggle')
+      if (manualControl) {
+        event.preventDefault()
+        setManualControl(!manualControlEnabled).catch(() => {
+          manualControlBusy = false
+          applyInteraction()
+        })
+        return
+      }
       const button = event.target.closest('#pwx-reconnect-inline, .pwx-vnc-reconnect-fab')
       if (!button || button.disabled) return
       event.preventDefault()
       reconnect().catch(() => setReconnectBusy(false))
     })
 
-    return { attach, updateInteraction, reconnect, detach, showPlaceholder, isAttached }
+    return { attach, updateInteraction, setManualControl, reconnect, detach, showPlaceholder, isAttached }
   }
 
   function pwxModeLabel(mode) {
@@ -726,6 +779,28 @@ async function renderPersonalWechatPage({ fetchJson, showToast, onRefresh, reset
       onStateChange: (state) => {
         viewer.dataset.remoteViewState = state
         renderPwxStatusRail(statusEl, pwxViewerContext.account, state)
+      },
+      onManualControlChange: async (enabled) => {
+        if (!enabled) {
+          showToast('已关闭远程输入；Channel 保持人工模式', false, 2500)
+          return { mode: pwxViewerContext.mode }
+        }
+        const accountId = pwxViewerContext.account?.id
+        if (!accountId) return false
+        try {
+          let nextMode = pwxViewerContext.mode
+          if (nextMode !== 'MANUAL') {
+            nextMode = await setPwxAccountMode(side, viewer, statusEl, accountId, 'MANUAL')
+          }
+          showToast('已允许手动远程操作；Agent 自动回复已暂停', false, 3500)
+          return {
+            mode: nextMode,
+            uiLock: pwxViewerContext.account?.runtime?.uiLock ?? pwxViewerContext.account?.uiLock ?? null,
+          }
+        } catch (error) {
+          showToast(error.message || '无法切换到人工接管', true)
+          throw error
+        }
       },
     })
   }

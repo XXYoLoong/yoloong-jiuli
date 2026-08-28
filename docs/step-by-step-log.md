@@ -145,3 +145,9 @@ Yoloong JiuLi migration and PersonalWeChat V2 refactor
 - Decision or adjustment: Keep the desktop untouched until the user completes the `Ll` QR login. Treat `wechatReady=false` plus `login_required` as the authoritative block on message processing; do not infer authentication from a live WeChat process, an old account row, or a stale runtime snapshot. Preserve the current release and service PIDs for the real acceptance run.
 - Verification: Local and deployed Node suites pass 115/115; deployed Bridge tests pass 10/10; Python syntax and `git diff --check` pass. The final audit confirms the immutable release path, all three services, Xpra `start-desktop :200`, the same WeChat PID, truthful `login_required`, PersonalWeChat API 200, and public health 200.
 - Next step: Complete the cloud `Ll` QR login, verify the main chat window and authenticated state, then run the allowlisted local `Ll` private and `YoLoong` group tests with explicit action-time confirmation before the first real send.
+
+### 2026-08-27 Round 24
+- Request received: Pause login work and improve Remote View so the user can explicitly enable manual remote control and see one complete Linux desktop rather than a cropped/scaled WeChat fragment.
+- Current action: Inspecting the existing Xpra `start-desktop` runtime, same-origin gateway, RemoteWechatView interaction lock, iframe sizing, and responsive layout as one coordinated UI/runtime change.
+- Decision or adjustment: Keep automation and human input mutually exclusive through an explicit user-controlled interaction gate; preserve the fixed 1280x800 server desktop and fit that entire canvas inside a correctly sized viewer instead of allowing the embedded client to resize or crop it.
+- Next step: Implement the interaction gate and full-desktop viewport contract, add focused tests, deploy one immutable release, and perform one stage-end audit.

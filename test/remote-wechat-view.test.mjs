@@ -31,10 +31,15 @@ class FakeNode {
     this.hidden = false
     this.disabled = false
     this.textContent = ''
+    this.attributes = new Map()
     this.children = new Map()
   }
 
   querySelector(selector) { return this.children.get(selector) || null }
+
+  setAttribute(name, value) { this.attributes.set(name, String(value)) }
+
+  getAttribute(name) { return this.attributes.get(name) ?? null }
 
   closest() { return null }
 }
@@ -68,6 +73,10 @@ class FakeRoot extends FakeNode {
       shield.hidden = true
       shield.children.set('.pwx-viewer-mode-badge', new FakeNode({ className: 'pwx-viewer-mode-badge' }))
       this.nodes.set('.pwx-interaction-shield', shield)
+
+      const manualControl = new FakeNode({ className: 'pwx-manual-control-toggle', ownerDocument: this.ownerDocument })
+      manualControl.setAttribute('aria-pressed', 'false')
+      this.nodes.set('#pwx-manual-control-toggle', manualControl)
 
       const overlay = new FakeNode({ className: 'pwx-vnc-overlay' })
       overlay.hidden = true
@@ -157,11 +166,19 @@ test('selected account remains stable when API account order changes', () => {
   assert.equal(reordered.id, 'pwx_a')
 })
 
-test('RemoteWechatView reuses stable iframe and enforces MANUAL plus idle interaction', async () => {
+test('RemoteWechatView requires an explicit click gate before MANUAL input is enabled', async () => {
   const { platform } = loadPlatform()
   const root = new FakeRoot()
   const states = []
-  const view = platform.createRemoteWechatView({ root, onStateChange: (state) => states.push(state) })
+  const controlChanges = []
+  const view = platform.createRemoteWechatView({
+    root,
+    onStateChange: (state) => states.push(state),
+    onManualControlChange: async (enabled) => {
+      controlChanges.push(enabled)
+      return { mode: 'MANUAL', uiLock: { state: 'idle' } }
+    },
+  })
   const descriptor = { accountId: 'pwx_1', transport: 'novnc', url: '/novnc/vnc.html?token=one' }
 
   view.attach(descriptor, { mode: 'AGENT', uiLock: null })
@@ -172,14 +189,21 @@ test('RemoteWechatView reuses stable iframe and enforces MANUAL plus idle intera
 
   view.attach(descriptor, { mode: 'MANUAL', uiLock: { state: 'idle' } })
   assert.equal(root.querySelector('iframe.pwx-remote-frame'), firstFrame)
+  assert.equal(root.querySelector('.pwx-interaction-shield').hidden, false)
+  assert.equal(firstFrame.messages.at(-1).value, true)
+
+  assert.equal(await view.setManualControl(true), true)
   assert.equal(root.querySelector('.pwx-interaction-shield').hidden, true)
   assert.equal(firstFrame.messages.at(-1).value, false)
+  assert.equal(root.querySelector('#pwx-manual-control-toggle').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(controlChanges, [true])
 
   root.ownerDocument.activeElement = firstFrame
   view.updateInteraction({ mode: 'MANUAL', uiLock: { state: 'held' } })
   assert.equal(firstFrame.blurred, true)
   assert.equal(root.querySelector('.pwx-interaction-shield').hidden, false)
   assert.equal(root.querySelector('.pwx-interaction-shield').querySelector('.pwx-viewer-mode-badge').textContent, '自动操作中…')
+  assert.equal(root.querySelector('#pwx-manual-control-toggle').getAttribute('aria-pressed'), 'false')
 
   await view.reconnect()
   assert.match(firstFrame.src, /[?&]_t=\d+/)
@@ -238,4 +262,10 @@ test('Xpra iframe load is treated as a connected same-origin view', async () => 
   const source = await readFile(new URL('../public/js/ui-platform.js', import.meta.url), 'utf8')
   assert.match(source, /activeFrame\.addEventListener\('load'/)
   assert.match(source, /setState\('connected'\)/)
+})
+
+test('Xpra Remote View uses a fixed 8:5 full-desktop viewport', async () => {
+  const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8')
+  assert.match(css, /\.pwx-viewer-body\s*\{[^}]*aspect-ratio:\s*8\s*\/\s*5/s)
+  assert.match(source, /pwx-manual-control-toggle/)
 })

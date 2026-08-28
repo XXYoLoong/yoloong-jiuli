@@ -4,6 +4,7 @@ import { AppError, cleanText } from '../shared/validation.mjs'
 
 const XPRA_PORT_MIN = 6200
 const XPRA_PORT_MAX = 6279
+const XPRA_DESKTOP_WIDTH = 1280
 const VIEWER_COOKIE = 'jiuli_pwx_viewer'
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -26,7 +27,20 @@ export function xpraGatewayPrefix(accountId) {
 }
 
 export function buildXpraGatewayUrl(accountId, viewerToken) {
-  const params = new URLSearchParams({ token: String(viewerToken || '') })
+  // Xpra's HTML client uses override_width to render a fixed-size desktop
+  // inside a smaller iframe without changing the server framebuffer.  With a
+  // 1280x800 (8:5) iframe this presents the complete desktop instead of a
+  // clipped viewport while --resize-display=no preserves OCR coordinates.
+  const params = new URLSearchParams({
+    token: String(viewerToken || ''),
+    override_width: String(XPRA_DESKTOP_WIDTH),
+    floating_menu: 'false',
+    keyboard: 'false',
+    clipboard: 'false',
+    printing: 'false',
+    file_transfer: 'false',
+    remote_logging: 'false',
+  })
   return `${xpraGatewayPrefix(accountId)}/?${params}`
 }
 
